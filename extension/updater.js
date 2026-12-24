@@ -12,10 +12,10 @@ Gio._promisify(Soup.Session.prototype, 'send_and_read_async');
 Gio._promisify(Gio.Subprocess.prototype, 'communicate_utf8_async');
 Gio._promisify(Gio.File.prototype, 'replace_contents_bytes_async', 'replace_contents_finish');
 
-const REPO = 'edgarsskills-fix/dynamic-island';
+const REPO = 'edgarsskills-fix/GlassUI';
 const FEED = `https://api.github.com/repos/${REPO}/releases/latest`;
 const TRUSTED = `https://github.com/${REPO}/releases/download/`;
-const ARCHIVE = 'dynamic-island.tar.gz';
+const ARCHIVE = 'glassui.tar.gz';
 const FIRST = 20;
 const PERIOD = 6 * 3600;
 const RETRY = 30 * 60;
@@ -41,7 +41,7 @@ export class Updater {
         this._settings = settings;
         this.feed = FEED;
         this.trusted = TRUSTED;
-        this._session = new Soup.Session({user_agent: 'dynamic-island', timeout: 30});
+        this._session = new Soup.Session({user_agent: 'glassui', timeout: 30});
         this._stop = new Gio.Cancellable();
         settings.connectObject('changed::updates', () => this._plan(FIRST),
             'changed::update-check', () => this.check(true).catch(logError), this);
@@ -120,7 +120,7 @@ export class Updater {
         // Вместе с последним уведомлением GNOME убирает и его источник.
         this._note?.destroy();
         if (!this._source) {
-            this._source = new MessageTray.Source({title: 'Динамический остров', iconName: 'software-update-available-symbolic'});
+            this._source = new MessageTray.Source({title: 'GlassUI', iconName: 'software-update-available-symbolic'});
             this._source.connect('destroy', () => {
                 this._source = null;
             });
@@ -170,7 +170,7 @@ export class Updater {
         const target = Gio.File.new_for_path(this._path);
         const kind = target.query_file_type(Gio.FileQueryInfoFlags.NOFOLLOW_SYMLINKS, null);
         if (kind !== Gio.FileType.DIRECTORY || !this._path.startsWith(`${GLib.get_user_data_dir()}/`))
-            throw new Error('Остров установлен не в домашнюю папку');
+            throw new Error('GlassUI установлен не в домашнюю папку');
         const wanted = /^sha256:([0-9a-f]{64})$/.exec(asset.digest ?? '')?.[1];
         if (!wanted || !asset.browser_download_url?.startsWith(this.trusted) || asset.size > MAX_BYTES)
             throw new Error('В выпуске что-то не так с файлом');
@@ -179,7 +179,7 @@ export class Updater {
             throw new Error('Файл скачался с ошибкой');
 
         // Рядом с расширениями, на том же диске: тогда замена папки происходит одним движением.
-        const work = `${GLib.get_user_data_dir()}/gnome-shell/dynamic-island-update`;
+        const work = `${GLib.get_user_data_dir()}/gnome-shell/glassui-update`;
         await this._run(['rm', '-rf', '--', `${work}/new`]);
         GLib.mkdir_with_parents(`${work}/new`, 0o755);
         const archive = Gio.File.new_for_path(`${work}/${ARCHIVE}`);

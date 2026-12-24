@@ -31,7 +31,7 @@ class ButtonsPage {
     constructor(window, settings) {
         this._window = window;
         this._settings = settings;
-        this.page = new Adw.PreferencesPage({title: 'Кнопки', icon_name: 'view-grid-symbolic', name: 'buttons'});
+        this.page = new Adw.PreferencesPage({title: 'Кнопки острова', icon_name: 'view-grid-symbolic', name: 'buttons'});
         this._current = new Adw.PreferencesGroup({title: 'На панели'});
         const custom = new Adw.PreferencesGroup({title: 'Добавить'});
         const row = (title, subtitle, action) => {
@@ -45,7 +45,7 @@ class ButtonsPage {
             row('Приложение', 'Любое установленное, запускается одним нажатием', () => this._chooseApp()),
             row('Своя команда', 'Команда терминала, скрипт или ссылка', () => this._editCommand()),
         ];
-        this._ready = new Adw.PreferencesGroup({title: 'Готовые кнопки'});
+        this._ready = new Adw.PreferencesGroup({title: 'Готовые кнопки', description: 'Wi-Fi, Bluetooth, тема, ночной свет и «Не беспокоить» уже есть в быстрых настройках у часов'});
         for (const group of [this._current, custom, this._ready])
             this.page.add(group);
         this._rows = [];
@@ -229,20 +229,50 @@ class ButtonsPage {
     }
 }
 
-export default class DynamicIslandPreferences extends ExtensionPreferences {
+export default class GlassUIPreferences extends ExtensionPreferences {
     fillPreferencesWindow(window) {
         const settings = this.getSettings();
-        window.set_default_size(640, 760);
-        window.add(new ButtonsPage(window, settings).page);
+        window.set_default_size(640, 780);
+        const toggle = (group, key, title, subtitle) => {
+            const row = new Adw.SwitchRow({title, subtitle});
+            settings.bind(key, row, 'active', Gio.SettingsBindFlags.DEFAULT);
+            group.add(row);
+            return row;
+        };
+
+        const main = new Adw.PreferencesPage({title: 'GlassUI', icon_name: 'preferences-desktop-appearance-symbolic', name: 'glass'});
+        window.add(main);
+        const parts = new Adw.PreferencesGroup({title: 'Что оформлять', description: 'Выключенная часть возвращается к обычному виду GNOME'});
+        main.add(parts);
+        toggle(parts, 'island', 'Динамический остров', 'Музыка, таймер, запись, заряд устройств, уведомления');
+        toggle(parts, 'menu', 'Меню приложений', 'Super или кнопка с точками. Обзор окон остаётся на Super+W');
+        toggle(parts, 'panel', 'Нижняя панель', 'Стекло под Dash to Panel');
+        toggle(parts, 'popups', 'Всплывающие меню', 'Быстрые настройки, календарь, выбор языка, меню по правому щелчку');
+        toggle(parts, 'files', 'Проводник', 'Стеклянная боковая панель. Меняется после следующего входа в систему');
+        const look = new Adw.PreferencesGroup({title: 'Стекло'});
+        main.add(look);
+        const clarity = new Adw.ActionRow({title: 'Прозрачность', subtitle: 'Одна на остров, панель и меню'});
+        const scale = new Gtk.Scale({adjustment: new Gtk.Adjustment({lower: 0, upper: 100, step_increment: 5, page_increment: 10}),
+            draw_value: false, hexpand: true, width_request: 240, valign: Gtk.Align.CENTER});
+        settings.bind('clarity', scale.adjustment, 'value', Gio.SettingsBindFlags.DEFAULT);
+        clarity.add_suffix(scale);
+        look.add(clarity);
+        const updates = new Adw.PreferencesGroup({title: 'Обновления'});
+        main.add(updates);
+        toggle(updates, 'updates', 'Сообщать о новых версиях', 'Уведомлением с кнопкой «Обновить». Без нажатия ничего не ставится');
+        const version = new Adw.ActionRow({title: `Версия ${this.metadata['version-name']}`, subtitle: 'Ответ придёт уведомлением'});
+        const check = new Gtk.Button({label: 'Проверить', valign: Gtk.Align.CENTER});
+        check.connect('clicked', () => settings.set_int64('update-check', Date.now()));
+        version.add_suffix(check);
+        updates.add(version);
 
         const page = new Adw.PreferencesPage({title: 'Остров', icon_name: 'preferences-system-symbolic', name: 'island'});
-        const look = new Adw.PreferencesGroup({title: 'Вид'});
+        window.add(page);
+        const view = new Adw.PreferencesGroup({title: 'Вид'});
         const content = new Adw.PreferencesGroup({title: 'Что показывать',
             description: 'Клавиши Super+I раскрывают остров с любого места'});
-        page.add(look);
+        page.add(view);
         page.add(content);
-        window.add(page);
-
         const shape = new Adw.ComboRow({
             title: 'Форма',
             subtitle: 'Капля парит под краем экрана, литой вырастает из самого края',
@@ -250,38 +280,13 @@ export default class DynamicIslandPreferences extends ExtensionPreferences {
             selected: SHAPES.indexOf(settings.get_string('shape')),
         });
         shape.connect('notify::selected', () => settings.set_string('shape', SHAPES[shape.selected]));
-        look.add(shape);
-
-        const toggle = (group, key, title, subtitle) => {
-            const row = new Adw.SwitchRow({title, subtitle});
-            settings.bind(key, row, 'active', Gio.SettingsBindFlags.DEFAULT);
-            group.add(row);
-        };
-        toggle(look, 'glass', 'Матовое стекло', 'Сквозь остров виден размытый фон. Литой остров всегда чёрный');
-        const clarity = new Adw.ActionRow({title: 'Прозрачность стекла'});
-        const scale = new Gtk.Scale({adjustment: new Gtk.Adjustment({lower: 0, upper: 100, step_increment: 5, page_increment: 10}),
-            draw_value: false, hexpand: true, width_request: 240, valign: Gtk.Align.CENTER});
-        settings.bind('glass-clarity', scale.adjustment, 'value', Gio.SettingsBindFlags.DEFAULT);
-        clarity.add_suffix(scale);
-        look.add(clarity);
-        const available = () => {
-            clarity.sensitive = settings.get_boolean('glass') && settings.get_string('shape') === 'pill';
-        };
-        settings.connect('changed::glass', available);
-        settings.connect('changed::shape', available);
-        available();
-        toggle(look, 'hide-under-windows', 'Прятаться под окнами', 'Чтобы вызвать остров, толкни мышью верхний край экрана посередине');
+        view.add(shape);
+        toggle(view, 'island-glass', 'Матовое стекло', 'Литой остров всегда чёрный');
+        toggle(view, 'hide-under-windows', 'Прятаться под окнами', 'Чтобы вызвать остров, толкни мышью верхний край экрана посередине');
         toggle(content, 'track-peek', 'Название нового трека', 'На пару секунд, когда песня сменилась');
         toggle(content, 'system-popups', 'Громкость и яркость', 'Вместо окошка GNOME внизу экрана');
         toggle(content, 'notifications', 'Уведомления', 'С кнопками ответа. Срочные GNOME показывает сам');
 
-        const updates = new Adw.PreferencesGroup({title: 'Обновления'});
-        page.add(updates);
-        toggle(updates, 'updates', 'Сообщать о новых версиях', 'Уведомлением с кнопкой «Обновить». Без нажатия ничего не ставится');
-        const version = new Adw.ActionRow({title: `Версия ${this.metadata['version-name']}`, subtitle: 'Ответ придёт уведомлением'});
-        const check = new Gtk.Button({label: 'Проверить', valign: Gtk.Align.CENTER});
-        check.connect('clicked', () => settings.set_int64('update-check', Date.now()));
-        version.add_suffix(check);
-        updates.add(version);
+        window.add(new ButtonsPage(window, settings).page);
     }
 }

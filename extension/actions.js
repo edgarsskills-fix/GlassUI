@@ -32,7 +32,7 @@ class Property {
                 try {
                     bus.call_finish(res);
                 } catch (e) {
-                    console.warn(`Dynamic Island: ${e.message}`);
+                    console.warn(`GlassUI: ${e.message}`);
                 }
             });
     }
@@ -123,7 +123,7 @@ export class Actions {
                 try {
                     done?.(bus.call_finish(res));
                 } catch (e) {
-                    console.warn(`Dynamic Island: ${e.message}`);
+                    console.warn(`GlassUI: ${e.message}`);
                 }
             });
     }

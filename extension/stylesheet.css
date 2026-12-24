@@ -47,3 +47,67 @@
 .dynamic-island-chip.accent { background-color: #0a84ff; }
 .dynamic-island-chip.accent:hover, .dynamic-island-chip.accent:focus { background-color: #3d9dff; }
 .dynamic-island-percent { font-size: 20px; font-weight: 700; font-feature-settings: "tnum"; color: #fff; }
+
+/* Меню приложений, всплывающие меню */
+.glass-menu { color: #fff; border-radius: 30px; }
+.glass-menu.solid { background-color: #17171a; }
+.glass-menu-entry { background-color: rgba(0,0,0,0.30); border: 0.8px solid rgba(255,255,255,0.08); border-radius: 18px; padding: 0 58px 0 16px; font-size: 20px; font-weight: 500; color: #fff; caret-color: #fff; selection-background-color: rgba(255,255,255,0.28); }
+.glass-menu-entry:hover, .glass-menu-entry:focus { background-color: rgba(0,0,0,0.36); border-color: rgba(255,255,255,0.14); box-shadow: none; }
+.glass-menu-entry StLabel.hint-text { color: rgba(235,235,245,0.55); }
+.glass-menu-find { icon-size: 20px; color: rgba(235,235,245,0.7); margin-right: 10px; }
+.glass-menu-more { padding: 0; border-radius: 18px; border: none; background-color: rgba(255,255,255,0.10); box-shadow: inset 0 1px 0 0 rgba(255,255,255,0.10); color: #fff; transition-duration: 180ms; }
+.glass-menu-more:hover, .glass-menu-more:focus { background-color: rgba(255,255,255,0.20); }
+.glass-menu-more:active { background-color: rgba(255,255,255,0.28); }
+.glass-menu-chip { padding: 0 16px; border-radius: 16px; border: none; background-color: rgba(255,255,255,0.10); box-shadow: inset 0 1px 0 0 rgba(255,255,255,0.10); color: rgba(255,255,255,0.92); font-size: 13.6px; font-weight: 500; transition-duration: 180ms; }
+.glass-menu-chip:hover, .glass-menu-chip:focus { background-color: rgba(255,255,255,0.20); }
+.glass-menu-chip:checked, .glass-menu-chip:checked:hover, .glass-menu-chip:checked:focus { background-color: transparent; box-shadow: none; color: #111114; }
+.glass-menu-pill { border-radius: 16px; background-color: rgba(255,255,255,0.94); box-shadow: 0 1px 4px 0 rgba(0,0,0,0.22); }
+.glass-menu-line { background-color: rgba(255,255,255,0.09); }
+.glass-menu .overview-tile, .glass-menu-tile { padding: 6px 2px; border-radius: 18px; background-color: transparent; border: none; color: #fff; transition-duration: 140ms; }
+.glass-menu .overview-tile:hover, .glass-menu-tile:hover { background-color: rgba(255,255,255,0.10); }
+.glass-menu .overview-tile:focus, .glass-menu-tile:focus { background-color: rgba(255,255,255,0.16); box-shadow: none; }
+.glass-menu .overview-tile:active, .glass-menu-tile:active { background-color: rgba(255,255,255,0.20); }
+.glass-menu .overview-icon { padding: 0; background: none; border: none; box-shadow: none; }
+.glass-menu .overview-tile StLabel, .glass-menu-tile StLabel { font-size: 12.8px; font-weight: 400; color: #fff; text-align: center; }
+.glass-menu .overview-tile StLabel { margin-top: 6px; }
+.glass-menu-folder-box { spacing: 8px; }
+.glass-menu-folder { border-radius: 18px; background-gradient-direction: vertical; background-gradient-start: rgba(255,255,255,0.20); background-gradient-end: rgba(255,255,255,0.10); box-shadow: inset 0 1px 0 0 rgba(255,255,255,0.16); }
+.glass-menu-dots { spacing: 0; }
+.glass-menu-dot { padding: 6px 5px; background-color: transparent; border: none; }
+.glass-menu-dot-mark { width: 8px; height: 8px; border-radius: 4px; background-color: rgba(255,255,255,0.30); }
+.glass-menu-dot:hover .glass-menu-dot-mark { background-color: rgba(255,255,255,0.60); }
+.glass-menu-dot:checked .glass-menu-dot-mark { background-color: #fff; }
+.glass-menu #searchResults, .glass-menu #searchResultsContent { background: none; }
+.glass-menu .search-section-content { background-color: rgba(255,255,255,0.07); border-radius: 18px; border: none; box-shadow: none; }
+.glass-menu .list-search-result:hover, .glass-menu .list-search-result:focus, .glass-menu .list-search-result:selected,
+.glass-menu .search-provider-icon:hover, .glass-menu .search-provider-icon:focus { background-color: rgba(255,255,255,0.12); }
+.glass-menu .overview-tile:selected { background-color: rgba(255,255,255,0.16); }
+.popup-menu-content.glass-popup { background-color: transparent; border-color: transparent; box-shadow: none; }
+.glass-popup .popup-menu-item:hover, .glass-popup .popup-menu-item:focus, .glass-popup .popup-menu-item:selected { background-color: rgba(255,255,255,0.13); }
+.glass-popup .popup-menu-item:active { background-color: rgba(255,255,255,0.19); }
+.glass-popup .popup-sub-menu { background-color: rgba(255,255,255,0.06); }
+.glass-popup .popup-separator-menu-item .popup-separator-menu-item-separator { background-color: rgba(255,255,255,0.12); }
+.glass-popup .button, .glass-popup .icon-button, .glass-popup .quick-toggle { background-color: rgba(255,255,255,0.11); box-shadow: inset 0 1px 0 0 rgba(255,255,255,0.08); border: none; transition-duration: 180ms; }
+.glass-popup .button:hover, .glass-popup .icon-button:hover, .glass-popup .quick-toggle:hover { background-color: rgba(255,255,255,0.18); }
+.glass-popup .button:active, .glass-popup .icon-button:active, .glass-popup .quick-toggle:active { background-color: rgba(255,255,255,0.25); }
+.glass-popup .quick-toggle:checked { background-color: -st-accent-color; color: -st-accent-fg-color; box-shadow: inset 0 1px 0 0 rgba(255,255,255,0.22); }
+.glass-popup .quick-toggle:checked:hover { background-color: st-lighten(-st-accent-color, 5%); }
+.glass-popup .quick-toggle:checked:active { background-color: st-lighten(-st-accent-color, 9%); }
+.glass-popup .icon-button.flat, .glass-popup .button.flat { background-color: transparent; box-shadow: none; }
+.glass-popup .icon-button.flat:hover, .glass-popup .button.flat:hover { background-color: rgba(255,255,255,0.13); }
+.glass-popup .slider { -barlevel-height: 6px; -barlevel-background-color: rgba(255,255,255,0.18); -slider-handle-radius: 8px; color: #fff; }
+.glass-popup .message, .glass-popup .events-button, .glass-popup .world-clocks-button, .glass-popup .weather-button { background-color: rgba(255,255,255,0.09); border-color: transparent; box-shadow: inset 0 1px 0 0 rgba(255,255,255,0.07); }
+.glass-popup .message:hover, .glass-popup .events-button:hover, .glass-popup .world-clocks-button:hover, .glass-popup .weather-button:hover { background-color: rgba(255,255,255,0.14); }
+.glass-popup .calendar, .glass-popup .calendar:hover { background-color: transparent; }
+.glass-popup .datemenu-today-button:hover, .glass-popup .datemenu-today-button:focus { background-color: rgba(255,255,255,0.10); }
+.glass-popup .calendar .calendar-day, .glass-popup .calendar .calendar-day-heading, .glass-popup .calendar .calendar-month-header .calendar-month-label { background-color: transparent; }
+.glass-popup .calendar .calendar-day:hover, .glass-popup .calendar .calendar-day:focus, .glass-popup .calendar .calendar-day:selected { background-color: rgba(255,255,255,0.15); }
+.glass-popup .calendar .calendar-day.calendar-today { background-color: -st-accent-color; color: -st-accent-fg-color; }
+.quick-toggle-menu { background-color: rgba(44,44,50,0.97); border: 1px solid rgba(255,255,255,0.08); }
+.glass-danger { color: #ff8078; }
+.glass-popup .glass-danger:hover, .glass-popup .glass-danger:focus, .glass-popup .glass-danger:selected { background-color: rgba(255,69,58,0.24); color: #ffb0aa; }
+.glass-popup .calendar .calendar-month-header .pager-button { background-color: transparent; box-shadow: none; }
+.glass-popup .calendar .calendar-month-header .pager-button:hover, .glass-popup .calendar .calendar-month-header .pager-button:focus { background-color: rgba(255,255,255,0.14); }
+.glass-popup .quick-toggle-menu-button:checked { background-color: st-lighten(-st-accent-color, 6%); color: -st-accent-fg-color; }
+.glass-popup .quick-toggle-menu-button:checked:hover { background-color: st-lighten(-st-accent-color, 11%); }
+.glass-popup .quick-toggle-has-menu .quick-toggle { box-shadow: none; }

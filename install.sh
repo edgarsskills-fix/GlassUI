@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Установка для текущего пользователя, без sudo. Удаление: ./install.sh --remove
 set -euo pipefail
-uuid=dynamic-island@edgarsskills
+uuid=glassui@edgarsskills
 src=$(cd "$(dirname "$0")" && pwd)/extension
 dst=${XDG_DATA_HOME:-$HOME/.local/share}/gnome-shell/extensions/$uuid
 
@@ -11,7 +11,7 @@ if [[ ${1:-} == --remove ]]; then
     echo "Расширение удалено."
     exit
 fi
-# Помощник слушает звук для волны. Без Rust остров работает, но волна рисуется по формуле.
+# Помощник слушает звук для волны. Без Rust всё работает, но волна рисуется по формуле.
 helper=$src/../spectrum
 if command -v cargo >/dev/null && cargo build --release --quiet --manifest-path "$helper/Cargo.toml"; then
     built=$helper/target/release/spectrum

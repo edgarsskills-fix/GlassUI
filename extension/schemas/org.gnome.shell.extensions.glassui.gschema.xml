@@ -1,22 +1,46 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <schemalist>
-  <enum id="org.gnome.shell.extensions.dynamic-island.shape">
+  <enum id="org.gnome.shell.extensions.glassui.shape">
     <value nick="pill" value="0"/>
     <value nick="notch" value="1"/>
   </enum>
-  <schema id="org.gnome.shell.extensions.dynamic-island" path="/org/gnome/shell/extensions/dynamic-island/">
-    <key name="shape" enum="org.gnome.shell.extensions.dynamic-island.shape">
-      <default>'pill'</default>
-      <summary>Форма: капля под краем экрана или литой остров из самого края</summary>
-    </key>
-    <key name="glass" type="b">
+  <schema id="org.gnome.shell.extensions.glassui" path="/org/gnome/shell/extensions/glassui/">
+    <key name="island" type="b">
       <default>true</default>
-      <summary>Матовое стекло: под каплей виден размытый фон</summary>
+      <summary>Динамический остров у верхнего края</summary>
     </key>
-    <key name="glass-clarity" type="i">
+    <key name="files" type="b">
+      <default>false</default>
+      <summary>Стеклянная боковая панель в проводнике</summary>
+    </key>
+    <key name="panel" type="b">
+      <default>true</default>
+      <summary>Матовое стекло на панели</summary>
+    </key>
+    <key name="menu" type="b">
+      <default>true</default>
+      <summary>Стеклянное меню приложений вместо обзора GNOME</summary>
+    </key>
+    <key name="popups" type="b">
+      <default>true</default>
+      <summary>Стекло под быстрыми настройками, календарём и другими всплывающими меню</summary>
+    </key>
+    <key name="show-windows" type="as">
+      <default>['&lt;Super&gt;w']</default>
+      <summary>Клавиши, которые открывают обычный обзор окон GNOME</summary>
+    </key>
+    <key name="clarity" type="i">
       <range min="0" max="100"/>
       <default>75</default>
       <summary>Прозрачность стекла в процентах</summary>
+    </key>
+    <key name="shape" enum="org.gnome.shell.extensions.glassui.shape">
+      <default>'pill'</default>
+      <summary>Форма: капля под краем экрана или литой остров из самого края</summary>
+    </key>
+    <key name="island-glass" type="b">
+      <default>true</default>
+      <summary>Матовое стекло: под каплей виден размытый фон</summary>
     </key>
     <key name="hide-under-windows" type="b">
       <default>true</default>
@@ -39,7 +63,7 @@
       <summary>Клавиши, которые раскрывают и закрывают остров</summary>
     </key>
     <key name="buttons" type="as">
-      <default>['dnd', 'mic', 'dark', 'night', 'screenshot', 'record']</default>
+      <default>['screenshot', 'record', 'mic', 'awake']</default>
       <summary>Кнопки панели по порядку: готовая, app:приложение или JSON со своей командой</summary>
     </key>
     <key name="updates" type="b">

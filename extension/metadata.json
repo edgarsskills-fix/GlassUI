@@ -1,10 +1,11 @@
 {
-  "uuid": "dynamic-island@edgarsskills",
-  "name": "Dynamic Island",
-  "description": "Живой остров у верхнего края экрана: музыка с волной по звуку, громкость, уведомления, таймер, заряд устройств и свои кнопки.",
+  "uuid": "glassui@edgarsskills",
+  "name": "GlassUI",
+  "description": "Стеклянная оболочка для GNOME: динамический остров, меню приложений, панель, быстрые настройки и календарь в одном стиле.",
   "shell-version": [
     "51"
   ],
-  "settings-schema": "org.gnome.shell.extensions.dynamic-island",
-  "version-name": "0.4.0"
+  "settings-schema": "org.gnome.shell.extensions.glassui",
+  "version-name": "1.0.0",
+  "url": "https://github.com/edgarsskills-fix/GlassUI"
 }

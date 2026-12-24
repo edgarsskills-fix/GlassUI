@@ -1,5 +1,5 @@
-// Матовое стекло под островом: кусок экрана за ним уменьшается вчетверо, размывается
-// и рисуется одной фигурой с островом и вторым пузырьком. Скругления и капля считаются в шейдере.
+// Матовое стекло, общее для острова, панели и всех меню: кусок экрана за фигурой уменьшается вчетверо,
+// размывается и рисуется под ней. Скругления считаются в шейдере.
 import Clutter from 'gi://Clutter';
 import Cogl from 'gi://Cogl';
 import GLib from 'gi://GLib';
@@ -12,8 +12,8 @@ const PAD = 24;
 // Как часто заново размывать движущийся фон, в микросекундах. Сам остров рисуется
 // с частотой экрана, а у размытого пятна за ним 20 или 30 кадров глаз не отличит.
 const FRESH = {calm: 48000, lively: 31000};
-// Мелкие перемены под островом догоняем пять раз в секунду.
-const CATCH_UP = 200;
+// Мелкие перемены под стеклом догоняем с небольшой задержкой, миллисекунды.
+const CATCH_UP = 60;
 
 const SAMPLE = 'uniform vec2 dir; uniform vec4 lim;';
 const at = (offset, weight) => `cogl_texel += texture2D(cogl_sampler, clamp(cogl_tex_coord.st + (${offset}), lim.xy, lim.zw)) * ${weight};`;
@@ -27,7 +27,7 @@ const SOFTEN = `cogl_texel = vec4(0.0);
         `${at(`dir * ${o}`, w)} ${at(`-dir * ${o}`, w)}`).join('\n')}`;
 
 const SHAPE = `
-uniform vec4 map; uniform vec4 lim; uniform vec4 body; uniform vec4 drop; uniform vec3 look;
+uniform vec4 map; uniform vec4 lim; uniform vec4 body; uniform vec4 drop; uniform vec3 look; uniform float fade;
 float glass_distance(vec2 p) {
     vec2 q = abs(p - body.xy) - body.zw + look.x;
     float d = length(max(q, 0.0)) + min(max(q.x, q.y), 0.0) - look.x;
@@ -53,7 +53,7 @@ const GLASS = `
     c += rim * mix(0.17, 0.055, y) + 0.018 * (1.0 - y);
     // Лёгкий шум прячет ступеньки на плавных переходах.
     c += (fract(sin(dot(gl_FragCoord.xy, vec2(12.9898, 78.233))) * 43758.5453) - 0.5) / 255.0;
-    float a = clamp(0.5 - d / look.y, 0.0, 1.0);
+    float a = clamp(0.5 - d / look.y, 0.0, 1.0) * fade;
     cogl_color_out = vec4(clamp(c, 0.0, 1.0) * a, a);`;
 
 // Меняет число в шейдере, только если оно правда другое: лишняя запись заставляет
@@ -73,15 +73,25 @@ class Uniforms {
     }
 }
 
+// Сниппеты общие для всех стёкол: тогда видеодрайвер собирает шейдер один раз,
+// и меню открывается без заминки.
+const snippets = new Map();
+function snippetFor(hook, declarations, code) {
+    if (!snippets.has(code)) {
+        const snippet = Cogl.Snippet.new(hook, declarations, null);
+        snippet.set_replace(code);
+        snippets.set(code, snippet);
+    }
+    return snippets.get(code);
+}
+
 function layerPipeline(context, texture, code) {
     const pipeline = Cogl.Pipeline.new(context);
     pipeline.set_layer_texture(0, texture);
     pipeline.set_layer_filters(0, Cogl.PipelineFilter.LINEAR, Cogl.PipelineFilter.LINEAR);
     pipeline.set_layer_wrap_mode(0, Cogl.PipelineWrapMode.CLAMP_TO_EDGE);
     if (code) {
-        const snippet = Cogl.Snippet.new(Cogl.SnippetHook.TEXTURE_LOOKUP, SAMPLE, null);
-        snippet.set_replace(code);
-        pipeline.add_layer_snippet(0, snippet);
+        pipeline.add_layer_snippet(0, snippetFor(Cogl.SnippetHook.TEXTURE_LOOKUP, SAMPLE, code));
         pipeline.set_blend('RGBA = ADD (SRC_COLOR, 0)');
     }
     return pipeline;
@@ -89,13 +99,15 @@ function layerPipeline(context, texture, code) {
 
 export const Glass = GObject.registerClass({
     Signals: {'failed': {}},
-}, class DynamicIslandGlass extends Clutter.Actor {
+}, class GlassUISurface extends Clutter.Actor {
     _init() {
         super._init({reactive: false, visible: false});
         this._shape = {body: [0, 0, 1, 1], radius: 1, drop: [0, 0, 0, 0]};
         this._veil = 0.2;
+        this._fade = 1;
         this._last = 0;
         this.fresh = FRESH.calm;
+        this.catchUp = CATCH_UP;
         this._grabs = 0;
         this.connect('destroy', () => {
             this._cancel();
@@ -109,6 +121,9 @@ export const Glass = GObject.registerClass({
 
     // Где экран и во сколько раз его точки крупнее настоящих пикселей.
     setMonitor(monitor, scale) {
+        const same = this._monitor && this._scale === scale && ['x', 'y', 'width', 'height'].every(k => this._monitor[k] === monitor[k]);
+        if (same)
+            return;
         this._monitor = {x: monitor.x, y: monitor.y, width: monitor.width, height: monitor.height};
         this._scale = scale;
         this._drop();
@@ -149,6 +164,32 @@ export const Glass = GObject.registerClass({
         this.queue_redraw();
     }
 
+    // Рисуем мимо обычной прозрачности Clutter, поэтому проявление считаем сами.
+    set fade(value) {
+        this._fade = Math.max(0, Math.min(1, value));
+        this.queue_redraw();
+    }
+
+    // Самый большой размер, до которого стекло дорастёт. По нему берётся память видеокарты.
+    set limit(size) {
+        if (this._limit?.[0] === size[0] && this._limit?.[1] === size[1]) {
+            this._area = null;
+            return;
+        }
+        this._limit = size;
+        this._drop();
+    }
+
+    // Полоса у края экрана: блик нужен только сверху, поэтому остальные края уводим за её пределы.
+    setBar(width, height) {
+        if (width !== this.width || height !== this.height) {
+            this._drop();
+            this.set_size(width, height);
+        }
+        this._shape = {body: [width / 2, height / 2 + 4, width / 2 + 8, height / 2 + 4], radius: 0, drop: [0, 0, 0, 0]};
+        this.queue_redraw();
+    }
+
     _drop() {
         this._gpu = null;
         this._area = null;
@@ -171,8 +212,8 @@ export const Glass = GObject.registerClass({
     // Память видеокарты берём один раз под самый большой остров.
     _prepare() {
         const context = this.get_context().get_backend().get_cogl_context();
-        const parent = this.get_parent();
-        const width = Math.ceil((parent.width + 2 * PAD) * this._scale), height = Math.ceil((parent.height + PAD) * this._scale);
+        const [w, h] = this._limit ?? [this.width, this.height];
+        const width = Math.ceil((w + 2 * PAD) * this._scale) + DOWN, height = Math.ceil((h + 2 * PAD) * this._scale) + DOWN;
         const small = [Math.ceil(width / DOWN), Math.ceil(height / DOWN)];
         const target = (w, h) => {
             const texture = Cogl.Texture2D.new_with_size(context, w, h);
@@ -187,10 +228,8 @@ export const Glass = GObject.registerClass({
             return {from, to, pipeline, uniforms: new Uniforms(pipeline, ['dir', 'lim'])};
         };
         const glass = layerPipeline(context, a.texture, null);
-        const snippet = Cogl.Snippet.new(Cogl.SnippetHook.FRAGMENT, SHAPE, null);
-        snippet.set_replace(GLASS);
-        glass.add_snippet(snippet);
-        const uniforms = new Uniforms(glass, ['map', 'lim', 'body', 'drop', 'look']);
+        glass.add_snippet(snippetFor(Cogl.SnippetHook.FRAGMENT, SHAPE, GLASS));
+        const uniforms = new Uniforms(glass, ['map', 'lim', 'body', 'drop', 'look', 'fade']);
         this._gpu = {full, a, b, shrink: pass(full, a, SHRINK), across: pass(a, b, SOFTEN), along: pass(b, a, SOFTEN), glass, uniforms};
     }
 
@@ -229,9 +268,9 @@ export const Glass = GObject.registerClass({
         try {
             this._draw(paintContext);
         } catch (e) {
-            // Лучше обычный чёрный остров, чем дыра на экране.
+            // Лучше обычная чёрная подложка, чем дыра на экране.
             this._broken = true;
-            console.error(`Dynamic Island: стекло отключено: ${e.message}\n${e.stack}`);
+            console.error(`GlassUI: стекло отключено: ${e.message}\n${e.stack}`);
             GLib.idle_add(GLib.PRIORITY_DEFAULT, () => {
                 this.emit('failed');
                 return GLib.SOURCE_REMOVE;
@@ -248,7 +287,10 @@ export const Glass = GObject.registerClass({
         const m = this._monitor, s = this._scale;
         const own = Math.abs(screen.get_width() - m.width * s) < 2 && Math.abs(screen.get_height() - m.height * s) < 2;
         const old = this._area;
-        const missing = !old || x < old.x - 0.5 && old.x > m.x || x + width > old.x + old.width + 0.5 || y + height > old.y + old.height + 0.5;
+        // У края экрана картинка короче на пару точек: она кратна четырём.
+        const slack = DOWN / s + 0.5;
+        const missing = !old || x < old.x - 0.5 && old.x > m.x || y < old.y - 0.5 && old.y > m.y ||
+            x + width > old.x + old.width + slack || y + height > old.y + old.height + slack;
         if (own) {
             // Брать фон можно, только когда под островом всё перерисовано: иначе в стекло попадёт сам остров.
             const clip = paintContext.get_redraw_clip();
@@ -264,7 +306,7 @@ export const Glass = GObject.registerClass({
             } else if (missing) {
                 this._again(1);
             } else if (this._busy) {
-                this._again(CATCH_UP);
+                this._again(this.catchUp);
             }
         }
         const area = this._area;
@@ -278,6 +320,7 @@ export const Glass = GObject.registerClass({
         uniforms.set('lim', [0.5 / a.w, 0.5 / a.h, (area.small[0] - 0.5) / a.w, (area.small[1] - 0.5) / a.h]);
         uniforms.set('body', body);
         uniforms.set('drop', drop);
+        uniforms.set('fade', [this._fade]);
         uniforms.set('look', [radius, 1 / s, this._veil]);
         screen.draw_textured_rectangle(glass, 0, 0, width, height,
             (x - area.x) / kx, (y - area.y) / ky, (x - area.x + width) / kx, (y - area.y + height) / ky);

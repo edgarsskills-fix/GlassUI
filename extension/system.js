@@ -250,6 +250,6 @@ export class System {
     }
 
     stopRecording() {
-        Main.screenshotUI.stopScreencast().catch(e => console.warn(`Dynamic Island: ${e.message}`));
+        Main.screenshotUI.stopScreencast().catch(e => console.warn(`GlassUI: ${e.message}`));
     }
 }

@@ -97,7 +97,7 @@ export const Media = GObject.registerClass({
         this._call(this.player._busName, PLAYER, 'SetPosition',
             new GLib.Variant('(ox)', [track, Math.round(position)]), null).catch(e => {
             if (!e.matches?.(Gio.IOErrorEnum, Gio.IOErrorEnum.CANCELLED))
-                console.warn(`Dynamic Island: ${e.message}`);
+                console.warn(`GlassUI: ${e.message}`);
         });
     }
 
