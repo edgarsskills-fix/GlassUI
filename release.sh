@@ -11,7 +11,7 @@ stage=$(mktemp -d)
 trap 'rm -rf -- "$stage"' EXIT
 chmod 755 "$stage"
 mkdir "$stage/schemas"
-cp extension/*.js extension/stylesheet.css extension/metadata.json "$stage/"
+cp extension/*.js extension/stylesheet.css extension/metadata.json extension/icon.svg "$stage/"
 cp extension/schemas/*.xml "$stage/schemas/"
 glib-compile-schemas --strict "$stage/schemas"
 install -m755 spectrum/target/release/spectrum "$stage/spectrum"

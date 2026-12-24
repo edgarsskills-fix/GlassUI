@@ -1,0 +1,21 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="128" height="128" viewBox="0 0 128 128">
+  <defs>
+    <linearGradient id="wall" x1="12" y1="12" x2="116" y2="112" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#3b6fe0"/><stop offset=".45" stop-color="#8a4fd0"/><stop offset="1" stop-color="#f0709a"/>
+    </linearGradient>
+    <linearGradient id="card" x1="0" y1="46" x2="0" y2="88" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#fff" stop-opacity=".46"/><stop offset="1" stop-color="#fff" stop-opacity=".24"/>
+    </linearGradient>
+  </defs>
+  <rect x="12" y="16" width="104" height="104" rx="24" fill="#5b2f7d"/>
+  <rect x="12" y="12" width="104" height="104" rx="24" fill="url(#wall)"/>
+  <rect x="38" y="21" width="52" height="16" rx="8" fill="#1b1330"/>
+  <circle cx="47" cy="29" r="3.5" fill="#57e389"/>
+  <path d="M71 29h2M76 26v6M81 24.500v9" stroke="#fff" stroke-width="2.600" stroke-linecap="round" fill="none"/>
+  <rect x="25" y="46" width="78" height="42" rx="12" fill="url(#card)"/>
+  <rect x="25.750" y="46.750" width="76.500" height="40.500" rx="11.250" fill="none" stroke="#fff" stroke-opacity=".55" stroke-width="1.500"/>
+  <g fill="#fff"><rect x="34" y="56" width="16" height="16" rx="5"/><rect x="56" y="56" width="16" height="16" rx="5"/><rect x="78" y="56" width="16" height="16" rx="5"/></g>
+  <g fill="#fff" fill-opacity=".7"><rect x="36" y="77" width="12" height="3" rx="1.500"/><rect x="58" y="77" width="12" height="3" rx="1.500"/><rect x="80" y="77" width="12" height="3" rx="1.500"/></g>
+  <rect x="25" y="97" width="78" height="11" rx="5.500" fill="#1b1330" fill-opacity=".62"/>
+  <g fill="#fff"><circle cx="34" cy="102.500" r="2.500"/><circle cx="43" cy="102.500" r="2.500"/><circle cx="52" cy="102.500" r="2.500"/></g>
+</svg>

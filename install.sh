@@ -8,6 +8,7 @@ dst=${XDG_DATA_HOME:-$HOME/.local/share}/gnome-shell/extensions/$uuid
 if [[ ${1:-} == --remove ]]; then
     gnome-extensions disable "$uuid" 2>/dev/null || true
     rm -rf -- "$dst"
+    rm -f -- "${XDG_DATA_HOME:-$HOME/.local/share}/applications/io.github.edgarsskills_fix.GlassUI.desktop"
     echo "Расширение удалено."
     exit
 fi
@@ -21,9 +22,9 @@ else
 fi
 mkdir -p "$dst/schemas"
 [[ -n $built ]] && install -m755 "$built" "$dst/spectrum"
-cp "$src"/*.js "$src"/stylesheet.css "$src"/metadata.json "$dst/"
+cp "$src"/*.js "$src"/stylesheet.css "$src"/metadata.json "$src"/icon.svg "$dst/"
 cp "$src"/schemas/*.xml "$dst/schemas/"
 glib-compile-schemas --strict "$dst/schemas"
 echo "Готово. Выйдите из системы и войдите снова, затем:"
 echo "  gnome-extensions enable $uuid"
-echo "  gnome-extensions prefs $uuid"
+echo "Настройки откроет значок GlassUI в меню приложений."

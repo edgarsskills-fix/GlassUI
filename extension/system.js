@@ -10,6 +10,8 @@ import {Devices} from './devices.js';
 
 const UPOWER = 'org.freedesktop.UPower';
 const NOTICE_TIME = 5000;
+// Важное висит, пока его не закроют или не нажмут.
+const CRITICAL_TIME = 24 * 3600 * 1000;
 
 function proxy(path, iface, cancellable, changed) {
     Gio.DBusProxy.new_for_bus(Gio.BusType.SYSTEM, Gio.DBusProxyFlags.NONE, null, UPOWER, path, iface, cancellable, (_o, res) => {
@@ -171,9 +173,9 @@ export class System {
         const system = this;
         this._injections.overrideMethod(Main.messageTray, '_showNotification', original => function () {
             const next = this._notificationQueue[0];
-            const island = system._settings.get_boolean('notifications') && next.urgency !== MessageTray.Urgency.CRITICAL;
-            // Остров раскрыт или занят другим уведомлением: следующее ждёт в очереди.
-            if (island && (system._island.expanded || system._island.busy && system._notification !== next))
+            const island = system._settings.get_boolean('notifications');
+            // Остров вот-вот вернётся, раскрыт или занят другим уведомлением: следующее ждёт в очереди.
+            if (island && (system._island.resting || system._island.expanded || system._island.busy && system._notification !== next))
                 return;
             if (!island || !system._island.canShow(3)) {
                 original.call(this);
@@ -218,7 +220,7 @@ export class System {
             },
             dismiss: () => notification.destroy(),
             done: () => this._finished(notification),
-        }, NOTICE_TIME, update);
+        }, notification.urgency === MessageTray.Urgency.CRITICAL ? CRITICAL_TIME : NOTICE_TIME, update);
     }
 
     _finished(notification) {

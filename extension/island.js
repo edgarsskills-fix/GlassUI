@@ -121,7 +121,10 @@ export class Island {
             'hidden', () => overview(false), this);
         Main.messageTray.connectObject('notify::visible', () => this._sync(), this);
         // Пока выбирают область снимка или записи, остров не мешает.
-        Main.screenshotUI.connectObject('notify::visible', () => this._sync(), this);
+        Main.screenshotUI.connectObject('notify::visible', () => {
+            this._sync();
+            this.system.queueNext();
+        }, this);
         global.display.connectObject('window-created', (_d, window) => {
             this._watchWindow(window);
             this._queueCovered();
@@ -147,7 +150,10 @@ export class Island {
         this.activitiesChanged();
         this._layout(false);
         if (Main.layoutManager._startingUp)
-            Main.layoutManager.connectObject('startup-complete', () => this._sync(), this);
+            Main.layoutManager.connectObject('startup-complete', () => {
+                this._sync();
+                this.system.queueNext();
+            }, this);
         else
             this._sync();
     }
@@ -438,6 +444,7 @@ export class Island {
             this.later('away', 700, () => {
                 this._away = false;
                 this._sync();
+                this.system.queueNext();
             });
         });
     }
@@ -490,6 +497,11 @@ export class Island {
 
     get busy() {
         return this._toast?.rank === 3;
+    }
+
+    // Острова нет всего мгновение: закрывается окно снимка или GNOME ещё запускается. Уведомлению стоит подождать.
+    get resting() {
+        return this._away || Main.screenshotUI.visible || Main.layoutManager._startingUp;
     }
 
     // Ранг решает, что важнее: 1 смена трека, 2 громкость и питание, 3 уведомление.

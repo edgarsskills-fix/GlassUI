@@ -1,0 +1,12 @@
+{
+  "uuid": "glassui-login@edgarsskills",
+  "name": "GlassUI: окно входа",
+  "description": "Окно входа GDM в стиле GlassUI: размытые обои и крупные часы.",
+  "shell-version": [
+    "51"
+  ],
+  "session-modes": [
+    "gdm"
+  ],
+  "url": "https://github.com/edgarsskills-fix/GlassUI"
+}

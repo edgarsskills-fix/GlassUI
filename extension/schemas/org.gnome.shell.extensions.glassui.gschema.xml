@@ -10,8 +10,12 @@
       <summary>Динамический остров у верхнего края</summary>
     </key>
     <key name="files" type="b">
-      <default>false</default>
-      <summary>Стеклянная боковая панель в проводнике</summary>
+      <default>true</default>
+      <summary>Стекло в окнах программ GNOME и в меню рабочего стола</summary>
+    </key>
+    <key name="lock" type="b">
+      <default>true</default>
+      <summary>Экран блокировки в стиле GlassUI</summary>
     </key>
     <key name="panel" type="b">
       <default>true</default>

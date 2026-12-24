@@ -4,6 +4,8 @@ import Clutter from 'gi://Clutter';
 import Gio from 'gi://Gio';
 import GLib from 'gi://GLib';
 
+import {ID} from './launcher.js';
+
 import * as Dialog from 'resource:///org/gnome/shell/ui/dialog.js';
 import * as Main from 'resource:///org/gnome/shell/ui/main.js';
 import * as ModalDialog from 'resource:///org/gnome/shell/ui/modalDialog.js';
@@ -25,9 +27,19 @@ const has = program => !!GLib.find_program_in_path(program);
 const megabytes = bytes => bytes >= 1e9 ? `${(bytes / 1e9).toFixed(1).replace('.', ',')} ГБ` : `${Math.max(1, Math.round(bytes / 1e6))} МБ`;
 
 // Что придётся сделать, чтобы программа исчезла: {text, remove} или {refuse}.
-export async function examine(app) {
+export async function examine(app, removeSelf) {
     const info = app.app_info, path = info.get_filename(), name = app.get_name();
     const home = path.startsWith(`${GLib.get_user_data_dir()}/`);
+
+    if (app.get_id() === ID) {
+        return {
+            text: 'Остров, меню приложений и всё стекло исчезнут, вернётся обычный вид GNOME. Папка GlassUI уйдёт в корзину.',
+            remove: async () => {
+                removeSelf();
+                return {ok: true};
+            },
+        };
+    }
 
     const flatpak = info.get_string('X-Flatpak');
     if (flatpak && has('flatpak')) {
@@ -90,11 +102,11 @@ export async function examine(app) {
     };
 }
 
-export async function askToRemove(app) {
+export async function askToRemove(app, removeSelf) {
     const name = app.get_name(), icon = app.icon;
     let plan;
     try {
-        plan = await examine(app);
+        plan = await examine(app, removeSelf);
     } catch (e) {
         plan = {refuse: e.message};
     }

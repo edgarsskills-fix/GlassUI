@@ -8,6 +8,8 @@ import {Extension} from 'resource:///org/gnome/shell/extensions/extension.js';
 import {LIMIT} from './catalog.js';
 import {FilesGlass} from './files.js';
 import {Island} from './island.js';
+import {addLauncher, removeLauncher} from './launcher.js';
+import {Lock} from './lock.js';
 import {Menu} from './menu.js';
 import {Panels} from './panel.js';
 import {Popups} from './popups.js';
@@ -15,6 +17,8 @@ import {Updater} from './updater.js';
 
 // Прежние отдельные расширения. Вместе с GlassUI они рисовали бы всё дважды.
 const OLD = ['dynamic-island@edgarsskills', 'glass-desktop@edgarsskills'];
+// Только эти части живут и на заблокированном экране: остальным там делать нечего, а остров показал бы чужие письма.
+const LOCKED = ['files', 'lock'];
 const SWITCHES = ['dnd', 'dark', 'night', 'wifi', 'bluetooth'];
 
 // GlassUI собран из частей. Каждая включается своей настройкой и не зависит от других:
@@ -29,12 +33,14 @@ export default class GlassUIExtension extends Extension {
         this._recipes = {
             island: () => settings.get_boolean('island') && new Island(this, settings),
             panels: () => settings.get_boolean('panel') && glassy() && new Panels(settings),
-            menu: () => settings.get_boolean('menu') && new Menu(settings, () => this.openPreferences()),
+            menu: () => settings.get_boolean('menu') && new Menu(settings, () => this.openPreferences(), () => this._removeSelf()),
             popups: () => settings.get_boolean('popups') && glassy() && new Popups(settings),
             files: () => new FilesGlass(settings),
+            lock: () => settings.get_boolean('lock') && new Lock(),
             updater: () => new Updater(this, settings),
         };
         this._retireOld();
+        addLauncher(this);
         for (const name of Object.keys(this._recipes))
             this._restart(name);
 
@@ -43,13 +49,25 @@ export default class GlassUIExtension extends Extension {
             'changed::panel', () => this._restart('panels'),
             'changed::menu', () => this._restart('menu'),
             'changed::popups', () => this._restart('popups'),
+            'changed::lock', () => this._restart('lock'),
             'changed::clarity', () => this._restart('panels', 'menu', 'popups'), this);
         St.Settings.get().connectObject('notify::high-contrast', () => this._restart('panels', 'menu', 'popups'), this);
+        this._locked = Main.sessionMode.isLocked;
+        Main.sessionMode.connectObject('updated', () => {
+            const locked = Main.sessionMode.isLocked;
+            if (locked === this._locked)
+                return;
+            this._locked = locked;
+            const names = Object.keys(this._recipes).filter(name => !LOCKED.includes(name));
+            this._restart(...locked ? names.reverse() : names);
+        }, this);
     }
 
     _restart(...names) {
         for (const name of names) {
             this._stop(name);
+            if (Main.sessionMode.isLocked && !LOCKED.includes(name))
+                continue;
             try {
                 this._parts[name] = this._recipes[name]() || null;
             } catch (e) {
@@ -108,8 +126,19 @@ export default class GlassUIExtension extends Extension {
         }
     }
 
+    // GlassUI удаляют его же пунктом меню: возвращаем всё как было, папка уходит в корзину.
+    _removeSelf() {
+        const {uuid, path} = this;
+        // Проводник убирает свои строки из стилей сам, как только его часть выключена.
+        this._settings.set_boolean('files', false);
+        removeLauncher();
+        Gio.File.new_for_path(path).trash(null);
+        global.settings.set_strv('enabled-extensions', global.settings.get_strv('enabled-extensions').filter(id => id !== uuid));
+    }
+
     disable() {
         this._settings.disconnectObject(this);
+        Main.sessionMode.disconnectObject(this);
         St.Settings.get().disconnectObject(this);
         for (const name of Object.keys(this._parts).reverse())
             this._stop(name);

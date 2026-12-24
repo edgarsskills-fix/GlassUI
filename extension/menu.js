@@ -121,7 +121,8 @@ function ensureVisible(view, x, width) {
 }
 
 export class Menu {
-    constructor(settings, openPreferences) {
+    constructor(settings, openPreferences, removeSelf) {
+        this._removeSelf = removeSelf;
         this._settings = settings;
         this._idles = new Set();
         this._openPreferences = openPreferences;
@@ -220,7 +221,7 @@ export class Menu {
         const start = app => {
             this.close();
             Object.getPrototypeOf(Main.overview).hide.call(Main.overview);
-            this._later(() => askToRemove(app).catch(logError));
+            this._later(() => askToRemove(app, this._removeSelf).catch(logError));
         };
         this._injections.overrideMethod(AppMenu.AppMenu.prototype, 'open', original => function (...args) {
             if (!this._glassRemove && own(this.sourceActor) && this._app?.app_info) {
@@ -400,8 +401,9 @@ export class Menu {
             if (child instanceof Clutter.Text || child instanceof St.Icon || child instanceof St.Label || child.crisp) {
                 child.translation_x = child.translation_y = 0;
                 const {x, y} = child.apply_relative_transform_to_point(this._panel, new Graphene.Point3D());
-                child.translation_x = this._px(x) - x;
-                child.translation_y = this._px(y) - y;
+                // У плитки, которая ещё не разложена, координат нет.
+                if (Number.isFinite(x) && Number.isFinite(y))
+                    child.set({translation_x: this._px(x) - x, translation_y: this._px(y) - y});
             }
             this._snap(child);
         }
