@@ -13,11 +13,13 @@ import {Extension} from 'resource:///org/gnome/shell/extensions/extension.js';
 
 import {Actions} from './actions.js';
 import {ControlGrid, shake} from './controls.js';
+import {Glass} from './glass.js';
 import {Media} from './media.js';
 import {Spectrum} from './spectrum.js';
 import {Springs} from './spring.js';
 import {System} from './system.js';
 import {Timer} from './timer.js';
+import {Updater} from './updater.js';
 import * as Views from './views.js';
 import {Ring, RoundedCover, formatTime} from './widgets.js';
 
@@ -87,17 +89,21 @@ export default class DynamicIslandExtension extends Extension {
         this._away = false;
         this.system = new System(this, this._settings);
         this._actions = new Actions(this);
+        this._updater = new Updater(this, this._settings);
         this._build();
         this.media.connect('changed', () => this._syncMedia());
         this._clockSettings = new Gio.Settings({schema_id: 'org.gnome.desktop.interface'});
         this._clock = new GnomeDesktop.WallClock();
         this._clock.connectObject('notify::clock', () => this.syncClock(), this);
 
-        this._settings.connectObject('changed::shape', () => this._sync(),
+        this._settings.connectObject('changed::shape', () => this._syncGlass(),
+            'changed::glass', () => this._syncGlass(),
+            'changed::glass-clarity', () => this._syncGlass(),
             'changed::hide-under-windows', () => {
                 this._syncBarrier();
                 this._sync();
             }, this);
+        St.Settings.get().connectObject('notify::high-contrast', () => this._syncGlass(), this);
         Main.layoutManager.connectObject('monitors-changed', () => this._place(), this);
         const overview = shown => {
             this._overview = shown;
@@ -124,10 +130,11 @@ export default class DynamicIslandExtension extends Extension {
             Shell.ActionMode.NORMAL, () => this.toggle());
 
         this._place();
+        this._syncGlass(false);
         this.syncClock();
         this.gridChanged();
         this._syncMedia();
-        this._covered = this._isCovered();
+        this._covered = this._glass.busy = this._isCovered();
         this._syncBarrier();
         this.activitiesChanged();
         this._layout(false);
@@ -144,6 +151,7 @@ export default class DynamicIslandExtension extends Extension {
             GLib.source_remove(id);
         this._timers.clear();
         this._settings.disconnectObject(this);
+        St.Settings.get().disconnectObject(this);
         Main.layoutManager.disconnectObject(this);
         Main.overview.disconnectObject(this);
         Main.messageTray.disconnectObject(this);
@@ -157,14 +165,15 @@ export default class DynamicIslandExtension extends Extension {
         this._removeBarrier();
         this.grid.destroy();
         this._actions.destroy();
+        this._updater.destroy();
         this.system.destroy();
         this._spectrum.stop();
         this.media.destroy();
         this._springs.destroy();
         Main.layoutManager.untrackChrome(this._root);
         this._root.destroy();
-        this.grid = this._actions = this.system = this.media = this._spectrum = this._springs = this._timer = null;
-        this._root = this._zone = this._island = this._hit = this._cover = this._layers = this._ears = this._bubble = null;
+        this.grid = this._actions = this.system = this.media = this._spectrum = this._springs = this._timer = this._updater = null;
+        this._root = this._glass = this._zone = this._island = this._hit = this._cover = this._layers = this._ears = this._bubble = null;
         this.ui = this._settings = null;
     }
 
@@ -172,6 +181,10 @@ export default class DynamicIslandExtension extends Extension {
 
     _build() {
         this._root = new Clutter.Actor({...ROOT, reactive: false, clip_to_allocation: true});
+        // Стекло лежит под всем островом и рисует его вместе со вторым пузырьком.
+        this._glass = new Glass();
+        this._glass.connect('failed', () => this._syncGlass());
+        this._root.add_child(this._glass);
         this._ears = [0, 1].map(side => this._buildEar(side));
         // Зона держит остров открытым: она шире него и доходит до самого края экрана.
         // Сам остров лежит рядом, а не внутри: смена размеров зоны никогда не сдвигает его.
@@ -218,7 +231,7 @@ export default class DynamicIslandExtension extends Extension {
         }
 
         this._cover = new St.Icon({width: COVER, height: COVER, icon_size: COVER, opacity: 0,
-            fallback_icon_name: 'audio-x-generic-symbolic', style: 'background-color: #2a2a2e; color: #b9b9c0;'});
+            fallback_icon_name: 'audio-x-generic-symbolic', style: 'background-color: rgba(255,255,255,0.16); color: #d0d0d6;'});
         this._cover.set_pivot_point(0.5, 0.5);
         this._coverEffect = new RoundedCover();
         this._cover.add_effect(this._coverEffect);
@@ -736,6 +749,7 @@ export default class DynamicIslandExtension extends Extension {
             r += 1;
         }
         const y = mode === 'hidden' ? -h - 16 : notch ? 0 : GAP;
+        this._glass.lively = this._overview || !COMPACT.includes(mode);
         this._notch = notch;
         this._style = null;
         // Размер зоны берём от цели, а не от пружины, чтобы она не дрожала под мышью.
@@ -775,7 +789,7 @@ export default class DynamicIslandExtension extends Extension {
         this._island.set_scale(s.get('press'), s.get('press'));
         this._hit.set_size(w, h);
         const r = Math.round(Math.max(0, Math.min(s.get('r'), h / 2)) * 2) / 2;
-        const style = `background-color: #000; border-radius: ${this._notch ? `0 0 ${r}px ${r}px` : `${r}px`};`;
+        const style = `background-color: ${this._glassy ? 'transparent' : '#000'}; border-radius: ${this._notch ? `0 0 ${r}px ${r}px` : `${r}px`};`;
         if (style !== this._style) {
             this._style = style;
             this._island.set_style(style);
@@ -804,6 +818,16 @@ export default class DynamicIslandExtension extends Extension {
             this._bubble.set_position(x + w - BUBBLE + b * (BUBBLE + GAP), y + (h - BUBBLE) / 2);
             this._bubble.set_scale(0.5 + 0.5 * b, 0.5 + 0.5 * b);
         }
+        this._glass.visible = this._glassy && y + h > 0;
+        if (this._glass.visible) {
+            // Нажатие сжимает остров к середине верхнего края, стекло повторяет то же.
+            const press = s.get('press'), gw = w * press;
+            this._glass.setShape({x: (ROOT.width - gw) / 2, y, width: gw, height: h * press}, r * press, this._bubble.visible ? {
+                x: x + w - BUBBLE / 2 + b * (BUBBLE + GAP), y: y + h / 2, r: BUBBLE / 2 * (0.5 + 0.5 * b),
+                // Пока пузырёк отрывается, между ним и островом тянется перемычка.
+                pull: 22 * Math.max(0, 1 - b),
+            } : null);
+        }
         const size = Math.min(EAR, h);
         this._ears.forEach((ear, side) => {
             ear.visible = this._notch && this._mode !== 'hidden' && h >= EAR;
@@ -814,12 +838,27 @@ export default class DynamicIslandExtension extends Extension {
         });
     }
 
+    // Литой остров продолжает чёрный край экрана, стеклом бывает только капля.
+    _syncGlass(sync = true) {
+        this._glassy = this._settings.get_boolean('glass') && this._settings.get_string('shape') === 'pill' &&
+            !St.Settings.get().high_contrast && !this._glass.broken;
+        this._glass.clarity = this._settings.get_int('glass-clarity') / 100;
+        for (const actor of [this._island, this._bubble])
+            actor[this._glassy ? 'add_style_class_name' : 'remove_style_class_name']('glass');
+        this._style = null;
+        if (sync) {
+            this._sync();
+            this._layout(false);
+        }
+    }
+
     _place() {
         const monitor = Main.layoutManager.primaryMonitor;
         if (!monitor)
             return;
         this._scale = global.display.get_monitor_scale(monitor.index);
         this._root.set_position(monitor.x + Math.round((monitor.width - ROOT.width) / 2), monitor.y);
+        this._glass.setMonitor(monitor, this._scale);
         this._syncBarrier();
         this._queueCovered();
     }
@@ -839,7 +878,7 @@ export default class DynamicIslandExtension extends Extension {
         this.later('covered', 60, () => {
             const covered = this._isCovered();
             if (covered !== this._covered) {
-                this._covered = covered;
+                this._covered = this._glass.busy = covered;
                 this._syncBarrier();
                 this._sync();
             }

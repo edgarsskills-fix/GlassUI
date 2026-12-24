@@ -44,6 +44,15 @@ class DynamicIslandRoundedCover2 extends Clutter.ShaderEffect {
     }
 });
 
+const EdgeEffect = GObject.registerClass(
+class DynamicIslandEdgeEffect extends Clutter.ShaderEffect {
+    vfunc_get_static_snippet() {
+        return Cogl.Snippet.new(Cogl.SnippetHook.FRAGMENT, 'uniform float left; uniform float soft;', `
+            float x = cogl_tex_coord0_in.x;
+            cogl_color_out *= clamp((1.0 - x) / soft, 0.0, 1.0) * mix(1.0, clamp(x / soft, 0.0, 1.0), left);`);
+    }
+});
+
 const WaveEffect = GObject.registerClass(
 class DynamicIslandWaveEffect extends Clutter.ShaderEffect {
     vfunc_get_static_snippet() {
@@ -171,12 +180,11 @@ class DynamicIslandMarquee extends St.Widget {
             this.add_child(actor);
             return actor;
         });
-        // Края тают в чёрном фоне острова.
-        this._fades = [[1, 0], [0, 1]].map(([from, to]) => {
-            const fade = new St.Widget({style: `background-gradient-direction: horizontal; background-gradient-start: rgba(0,0,0,${from}); background-gradient-end: rgba(0,0,0,${to});`});
-            this.add_child(fade);
-            return fade;
-        });
+        // Края тают сами, поэтому фон под названием может быть любым.
+        this._edges = new EdgeEffect();
+        this._edges.enabled = false;
+        this.add_effect(this._edges);
+
     }
 
     // Возвращает ширину, которую заняло название.
@@ -197,12 +205,8 @@ class DynamicIslandMarquee extends St.Widget {
         const width = Math.min(this._length, limit), height = 20;
         this.set_size(width, height);
         this._labels[1].x = this._length + 36;
-        this._labels[1].visible = this._fades[1].visible = this.overflows;
-        this._fades[0].visible = false;
-        this._fades.forEach((fade, i) => {
-            fade.set_position(i ? width - 16 : 0, 0);
-            fade.set_size(16, height);
-        });
+        this._labels[1].visible = this._edges.enabled = this.overflows;
+        this._edge(0);
         return width;
     }
 
@@ -218,8 +222,7 @@ class DynamicIslandMarquee extends St.Widget {
         const options = {translation_x: -distance, delay: 1400, duration: distance * 28, mode: Clutter.AnimationMode.EASE_IN_OUT_SINE};
         this._labels[1].ease(options);
         this._labels[0].ease({...options, onComplete: () => this.stop()});
-        this._fades[0].set({visible: true, opacity: 0});
-        this._fades[0].ease({opacity: 255, delay: 1400, duration: 300});
+        this._moving = this._labels[0].connect('notify::translation-x', () => this._edge(Math.min(1, -this._labels[0].translation_x / 10)));
     }
 
     stop() {
@@ -227,7 +230,16 @@ class DynamicIslandMarquee extends St.Widget {
             actor.remove_all_transitions();
             actor.translation_x = 0;
         }
-        this._fades[0].remove_all_transitions();
-        this._fades[0].hide();
+        if (this._moving)
+            this._labels[0].disconnect(this._moving);
+        this._moving = 0;
+        this._edge(0);
+    }
+
+    // Слева край тает, только пока строка едет.
+    _edge(left) {
+        this._edges.set_uniform_float('left', 1, [left]);
+        this._edges.set_uniform_float('soft', 1, [16 / Math.max(16, this.width)]);
+        this._edges.queue_repaint();
     }
 });

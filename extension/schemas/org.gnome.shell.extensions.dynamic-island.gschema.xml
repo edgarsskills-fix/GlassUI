@@ -9,6 +9,15 @@
       <default>'pill'</default>
       <summary>Форма: капля под краем экрана или литой остров из самого края</summary>
     </key>
+    <key name="glass" type="b">
+      <default>true</default>
+      <summary>Матовое стекло: под каплей виден размытый фон</summary>
+    </key>
+    <key name="glass-clarity" type="i">
+      <range min="0" max="100"/>
+      <default>75</default>
+      <summary>Прозрачность стекла в процентах</summary>
+    </key>
     <key name="hide-under-windows" type="b">
       <default>true</default>
       <summary>Прятаться, когда под островом окно, и выезжать от толчка мышью в верхний край</summary>
@@ -33,6 +42,11 @@
       <default>['dnd', 'mic', 'dark', 'night', 'screenshot', 'record']</default>
       <summary>Кнопки панели по порядку: готовая, app:приложение или JSON со своей командой</summary>
     </key>
+    <key name="updates" type="b">
+      <default>true</default>
+      <summary>Сообщать о новых версиях с GitHub</summary>
+    </key>
+    <key name="update-check" type="x"><default>0</default><summary>Окно настроек меняет это число, чтобы проверить обновления сейчас</summary></key>
     <key name="timer-end" type="x"><default>0</default><summary>Когда закончится таймер, секунды Unix</summary></key>
     <key name="timer-total" type="i"><default>0</default><summary>Длина таймера, 0 означает выключен</summary></key>
     <key name="timer-left" type="i"><default>0</default><summary>Остаток таймера на паузе</summary></key>

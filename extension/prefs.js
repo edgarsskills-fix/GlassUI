@@ -257,9 +257,31 @@ export default class DynamicIslandPreferences extends ExtensionPreferences {
             settings.bind(key, row, 'active', Gio.SettingsBindFlags.DEFAULT);
             group.add(row);
         };
+        toggle(look, 'glass', 'Матовое стекло', 'Сквозь остров виден размытый фон. Литой остров всегда чёрный');
+        const clarity = new Adw.ActionRow({title: 'Прозрачность стекла'});
+        const scale = new Gtk.Scale({adjustment: new Gtk.Adjustment({lower: 0, upper: 100, step_increment: 5, page_increment: 10}),
+            draw_value: false, hexpand: true, width_request: 240, valign: Gtk.Align.CENTER});
+        settings.bind('glass-clarity', scale.adjustment, 'value', Gio.SettingsBindFlags.DEFAULT);
+        clarity.add_suffix(scale);
+        look.add(clarity);
+        const available = () => {
+            clarity.sensitive = settings.get_boolean('glass') && settings.get_string('shape') === 'pill';
+        };
+        settings.connect('changed::glass', available);
+        settings.connect('changed::shape', available);
+        available();
         toggle(look, 'hide-under-windows', 'Прятаться под окнами', 'Чтобы вызвать остров, толкни мышью верхний край экрана посередине');
         toggle(content, 'track-peek', 'Название нового трека', 'На пару секунд, когда песня сменилась');
         toggle(content, 'system-popups', 'Громкость и яркость', 'Вместо окошка GNOME внизу экрана');
         toggle(content, 'notifications', 'Уведомления', 'С кнопками ответа. Срочные GNOME показывает сам');
+
+        const updates = new Adw.PreferencesGroup({title: 'Обновления'});
+        page.add(updates);
+        toggle(updates, 'updates', 'Сообщать о новых версиях', 'Уведомлением с кнопкой «Обновить». Без нажатия ничего не ставится');
+        const version = new Adw.ActionRow({title: `Версия ${this.metadata['version-name']}`, subtitle: 'Ответ придёт уведомлением'});
+        const check = new Gtk.Button({label: 'Проверить', valign: Gtk.Align.CENTER});
+        check.connect('clicked', () => settings.set_int64('update-check', Date.now()));
+        version.add_suffix(check);
+        updates.add(version);
     }
 }
