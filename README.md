@@ -45,8 +45,7 @@
 Готовая сборка для x86-64, без компиляции:
 
 ```sh
-d=~/.local/share/gnome-shell/extensions/dynamic-island@edgarsskills
-mkdir -p "$d" && curl -fL https://github.com/edgarsskills-fix/dynamic-island/releases/latest/download/dynamic-island.tar.gz | tar -xz -C "$d"
+mkdir -p ~/.local/share/gnome-shell/extensions/dynamic-island@edgarsskills && curl -fL https://github.com/edgarsskills-fix/dynamic-island/releases/latest/download/dynamic-island.tar.gz | tar -xz -C ~/.local/share/gnome-shell/extensions/dynamic-island@edgarsskills
 ```
 
 Или из исходников. Для волны по звуку нужны `rust` и `libpulse`. Без них волна рисуется по формуле.
