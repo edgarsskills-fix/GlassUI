@@ -21,10 +21,13 @@ import {InjectionManager} from 'resource:///org/gnome/shell/extensions/extension
 import {Glass} from './glass.js';
 import {Springs} from './spring.js';
 import {askToRemove} from './uninstall.js';
+import {Windows, openWindows} from './windows.js';
 
 const MODE = Clutter.AnimationMode;
 const WIDTH = 1100, HEIGHT = 612;
 const SIDE = 24, RADIUS = 30, ABOVE_DOCK = 14;
+// Когда над меню стоят окна: высота меню и отступ сверху под остров.
+const SHORT = 500, UNDER_ISLAND = 52;
 const TOP = {entry: 20, chips: 84, line: 128, pages: 136, dots: 28};
 const ENTRY = 52, CHIP = 32, MORE = 36;
 const CELL = {width: 104, height: 112, icon: 64};
@@ -141,6 +144,7 @@ export class Menu {
         // Первый показ не должен ждать загрузки значков.
         this._warm = GLib.timeout_add_seconds(GLib.PRIORITY_LOW, 3, () => {
             this._warm = 0;
+            this._short = this._settings.get_boolean('menu-windows') && openWindows().length > 0;
             if (this._dirty)
                 this._refresh();
             return GLib.SOURCE_REMOVE;
@@ -161,6 +165,7 @@ export class Menu {
         this._stopSnapping();
         this._springs.destroy();
         this._moreMenu.destroy();
+        this._windows.clear();
         this._root.destroy();
         this._root = null;
     }
@@ -265,7 +270,7 @@ export class Menu {
         this._root.connect('button-press-event', (_a, event) => {
             const [x, y] = event.get_coords();
             const [px, py] = this._panel.get_transformed_position();
-            if (x >= px && y >= py && x < px + this._w && y < py + this._h)
+            if ((x >= px && y >= py && x < px + this._w && y < py + this._h) || this._windows.covers(x, y))
                 return Clutter.EVENT_PROPAGATE;
             this.close();
             return Clutter.EVENT_STOP;
@@ -339,6 +344,9 @@ export class Menu {
         this._panel.add_child(this._results);
         global.focus_manager.add_group(this._panel);
 
+        this._windows = new Windows(this._root, () => this.close());
+        global.focus_manager.add_group(this._root);
+
         this._springs = new Springs(this._root, () => this._paint());
         this._springs.add('p', 0, {stiffness: 360, damping: 31, epsilon: 0.002});
     }
@@ -356,7 +364,7 @@ export class Menu {
         this._root.set_size(monitor.width, monitor.height);
         const scale = global.display.get_monitor_scale(monitor.index);
         this._scale = scale;
-        const w = this._px(Math.min(WIDTH, area.width - 2 * SIDE)), h = this._px(Math.min(HEIGHT, area.height - 2 * ABOVE_DOCK));
+        const w = this._px(Math.min(WIDTH, area.width - 2 * SIDE)), h = this._px(Math.min(this._short ? SHORT : HEIGHT, area.height - 2 * ABOVE_DOCK));
         this._x = this._px(area.x - monitor.x + (area.width - w) / 2);
         this._y = this._px(area.y - monitor.y + area.height - h - ABOVE_DOCK);
         const key = [w, h, scale, monitor.x, monitor.y, monitor.width, monitor.height].join();
@@ -635,6 +643,10 @@ export class Menu {
 
     _onEntryKey(event) {
         const key = event.get_key_symbol();
+        if (key === Clutter.KEY_Up && !this._searching && this._windows.count) {
+            this._windows.buttons[0].grab_key_focus();
+            return Clutter.EVENT_STOP;
+        }
         if (key === Clutter.KEY_Down || key === Clutter.KEY_Tab) {
             if (this._searching)
                 this._results.navigateFocus(key === Clutter.KEY_Tab ? St.DirectionType.TAB_FORWARD : St.DirectionType.DOWN);
@@ -654,6 +666,10 @@ export class Menu {
                 this._choose(ALL);
             else
                 this.close();
+            this._entry.grab_key_focus();
+            return Clutter.EVENT_STOP;
+        }
+        if (key === Clutter.KEY_Down && this._windows.buttons.includes(global.stage.get_key_focus())) {
             this._entry.grab_key_focus();
             return Clutter.EVENT_STOP;
         }
@@ -685,6 +701,8 @@ export class Menu {
     open() {
         if (this._open || Main.sessionMode.isLocked)
             return;
+        this._windows.clear();
+        this._short = this._settings.get_boolean('menu-windows') && openWindows().length > 0;
         this._place();
         if (this._dirty)
             this._refresh();
@@ -697,11 +715,24 @@ export class Menu {
             return;
         }
         this._open = true;
+        if (this._short)
+            this._showWindows();
+        // Без этого первый кадр застал бы меню на старом месте.
+        this._paint();
         this._root.reactive = true;
         this._glass.visible = this._glassy;
         this._entry.grab_key_focus();
         this._snapSoon();
         this._springs.to({p: 1}, St.Settings.get().enable_animations, {p: {stiffness: 360, damping: 31}});
+    }
+
+    // Полоса между островом и меню.
+    _showWindows() {
+        const monitor = Main.layoutManager.primaryMonitor;
+        const area = Main.layoutManager.getWorkAreaForMonitor(monitor.index);
+        const x = area.x - monitor.x + SIDE, y = Math.max(area.y - monitor.y, UNDER_ISLAND);
+        this._windows.show(monitor, {x, y, width: area.width - 2 * SIDE, height: this._y - y - 10}, value => this._px(value));
+        this._windows.paint(this._springs.get('p'));
     }
 
     close(animate = true) {
@@ -720,6 +751,7 @@ export class Menu {
         const p = this._springs.get('p');
         if (!this._open && p < 0.01) {
             this._root.hide();
+            this._windows.clear();
             // Следующий раз меню открывается с начала.
             this._entry.text = '';
             if (this._category !== ALL) {
@@ -730,6 +762,7 @@ export class Menu {
             }
             return;
         }
+        this._windows.paint(p);
         const scale = 0.9 + 0.1 * p, alpha = Math.max(0, Math.min(1, p * 1.5));
         const y = p === 1 ? this._y : this._y + (1 - p) * 26;
         this._panel.set_position(this._x, y);

@@ -14,8 +14,8 @@ window.csd:not(.maximized):not(.fullscreen):not(.desktopwindow) .sidebar-pane { 
 window.csd:not(.maximized):not(.fullscreen):not(.desktopwindow).view { background-color: color-mix(in srgb, @window_bg_color 74%, transparent); }
 window.csd:not(.maximized):not(.fullscreen):not(.desktopwindow).view .content-pane { background-color: @view_bg_color; }
 popover:not(.desktopmenu):not(.fileitemmenu) > contents { background-color: color-mix(in srgb, @popover_bg_color 80%, transparent); backdrop-filter: blur(24px); }
-/* Меню рабочего стола: тёмное стекло, как у меню GNOME. */
-popover.desktopmenu > contents, popover.fileitemmenu > contents, popover.desktopmenu popover > contents, popover.fileitemmenu popover > contents {
+/* Меню рабочего стола и его подменю: тёмное стекло, как у меню GNOME. */
+popover.desktopmenu > contents, popover.fileitemmenu > contents, popover.desktopmenu popover:not(.desktopmenu):not(.fileitemmenu) > contents, popover.fileitemmenu popover:not(.desktopmenu):not(.fileitemmenu) > contents {
   background-color: rgb(26 26 32 / 66%); color: white; border: 1px solid rgb(255 255 255 / 16%); border-radius: 18px; padding: 6px; box-shadow: 0 6px 18px rgb(0 0 0 / 28%); backdrop-filter: blur(24px); }
 popover.desktopmenu > arrow, popover.fileitemmenu > arrow { background: none; border: none; }
 popover.desktopmenu modelbutton, popover.fileitemmenu modelbutton { border-radius: 11px; color: white; }

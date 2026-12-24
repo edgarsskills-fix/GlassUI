@@ -11,6 +11,7 @@ import {Island} from './island.js';
 import {addLauncher, removeLauncher} from './launcher.js';
 import {Lock} from './lock.js';
 import {Menu} from './menu.js';
+import {Motion} from './motion.js';
 import {Panels} from './panel.js';
 import {Popups} from './popups.js';
 import {Updater} from './updater.js';
@@ -37,6 +38,7 @@ export default class GlassUIExtension extends Extension {
             popups: () => settings.get_boolean('popups') && glassy() && new Popups(settings),
             files: () => new FilesGlass(settings),
             lock: () => settings.get_boolean('lock') && new Lock(),
+            motion: () => settings.get_boolean('motion') && new Motion(),
             updater: () => new Updater(this, settings),
         };
         this._retireOld();
@@ -50,6 +52,7 @@ export default class GlassUIExtension extends Extension {
             'changed::menu', () => this._restart('menu'),
             'changed::popups', () => this._restart('popups'),
             'changed::lock', () => this._restart('lock'),
+            'changed::motion', () => this._restart('motion'),
             'changed::clarity', () => this._restart('panels', 'menu', 'popups'), this);
         St.Settings.get().connectObject('notify::high-contrast', () => this._restart('panels', 'menu', 'popups'), this);
         this._locked = Main.sessionMode.isLocked;

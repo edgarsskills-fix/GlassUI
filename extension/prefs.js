@@ -246,9 +246,11 @@ export default class GlassUIPreferences extends ExtensionPreferences {
         main.add(parts);
         toggle(parts, 'island', 'Динамический остров', 'Музыка, таймер, запись, заряд устройств, уведомления');
         toggle(parts, 'menu', 'Меню приложений', 'Super или кнопка с точками. Обзор окон остаётся на Super+W');
+        toggle(parts, 'menu-windows', 'Окна в меню приложений', 'Над приложениями стоят все открытые окна для быстрого переключения');
         toggle(parts, 'panel', 'Нижняя панель', 'Стекло под Dash to Panel');
         toggle(parts, 'popups', 'Всплывающие меню', 'Быстрые настройки, календарь, выбор языка, меню по правому щелчку');
         toggle(parts, 'files', 'Окна программ', 'Настройки, проводник, калькулятор и меню рабочего стола. Меняется после следующего входа в систему');
+        toggle(parts, 'motion', 'Плавные меню', 'Меню программ и рабочего стола вырастают из места нажатия');
         toggle(parts, 'lock', 'Экран блокировки', 'Крупные часы сверху, обои размываются при вводе пароля');
         const look = new Adw.PreferencesGroup({title: 'Стекло'});
         main.add(look);

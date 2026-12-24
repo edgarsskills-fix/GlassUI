@@ -50,6 +50,13 @@
 
 /* Меню приложений, всплывающие меню */
 .glass-menu { color: #fff; border-radius: 30px; }
+.glass-window { border-radius: 16px; border: 2px solid transparent; background-color: transparent; padding: 0; transition-duration: 140ms; }
+.glass-window:hover { border-color: rgba(255,255,255,0.45); }
+.glass-window:focus { border-color: rgba(255,255,255,0.85); }
+.glass-window:active { background-color: rgba(255,255,255,0.12); }
+.glass-window-caption { spacing: 7px; color: #fff; font-size: 12.8px; font-weight: 500; text-shadow: 0 1px 3px rgba(0,0,0,0.75); }
+.glass-window-close { width: 28px; height: 28px; padding: 0; border-radius: 14px; border: none; background-color: rgba(28,28,32,0.92); box-shadow: 0 1px 5px 0 rgba(0,0,0,0.45); color: #fff; transition-duration: 140ms; }
+.glass-window-close:hover { background-color: #e0443a; }
 .glass-menu.solid { background-color: #17171a; }
 .glass-menu-entry { background-color: rgba(0,0,0,0.30); border: 0.8px solid rgba(255,255,255,0.08); border-radius: 18px; padding: 0 58px 0 16px; font-size: 20px; font-weight: 500; color: #fff; caret-color: #fff; selection-background-color: rgba(255,255,255,0.28); }
 .glass-menu-entry:hover, .glass-menu-entry:focus { background-color: rgba(0,0,0,0.36); border-color: rgba(255,255,255,0.14); box-shadow: none; }
