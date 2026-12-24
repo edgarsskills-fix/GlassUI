@@ -245,8 +245,7 @@ export default class GlassUIPreferences extends ExtensionPreferences {
         const parts = new Adw.PreferencesGroup({title: 'Что оформлять', description: 'Выключенная часть возвращается к обычному виду GNOME'});
         main.add(parts);
         toggle(parts, 'island', 'Динамический остров', 'Музыка, таймер, запись, заряд устройств, уведомления');
-        toggle(parts, 'menu', 'Меню приложений', 'Super или кнопка с точками. Обзор окон остаётся на Super+W');
-        toggle(parts, 'menu-windows', 'Окна в меню приложений', 'Над приложениями стоят все открытые окна для быстрого переключения');
+        toggle(parts, 'menu', 'Меню приложений', 'Стеклянная панель с вкладками вместо сетки приложений в обзоре GNOME');
         toggle(parts, 'panel', 'Нижняя панель', 'Стекло под Dash to Panel');
         toggle(parts, 'popups', 'Всплывающие меню', 'Быстрые настройки, календарь, выбор языка, меню по правому щелчку');
         toggle(parts, 'files', 'Окна программ', 'Настройки, проводник, калькулятор и меню рабочего стола. Меняется после следующего входа в систему');

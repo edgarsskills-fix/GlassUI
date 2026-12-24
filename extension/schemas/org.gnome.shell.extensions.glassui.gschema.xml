@@ -13,10 +13,6 @@
       <default>true</default>
       <summary>Стекло в окнах программ GNOME и в меню рабочего стола</summary>
     </key>
-    <key name="menu-windows" type="b">
-      <default>true</default>
-      <summary>Открытые окна над меню приложений</summary>
-    </key>
     <key name="motion" type="b">
       <default>true</default>
       <summary>Плавное появление меню в программах и на рабочем столе</summary>

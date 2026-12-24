@@ -34,7 +34,7 @@ export default class GlassUIExtension extends Extension {
         this._recipes = {
             island: () => settings.get_boolean('island') && new Island(this, settings),
             panels: () => settings.get_boolean('panel') && glassy() && new Panels(settings),
-            menu: () => settings.get_boolean('menu') && new Menu(settings, () => this.openPreferences(), () => this._removeSelf()),
+            menu: () => settings.get_boolean('menu') && new Menu(settings, () => this._removeSelf()),
             popups: () => settings.get_boolean('popups') && glassy() && new Popups(settings),
             files: () => new FilesGlass(settings),
             lock: () => settings.get_boolean('lock') && new Lock(),

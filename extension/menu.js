@@ -1,5 +1,5 @@
-// Меню приложений: стеклянная панель над доком. Сверху поиск, под ним вкладки из папок GNOME,
-// ниже страницы со значками. Порядок и папки берутся из обычного меню GNOME.
+// Меню приложений внутри обзора GNOME: на месте обычной сетки стоит стеклянная панель с вкладками из папок
+// и страницами значков. Окна, рабочие столы, поиск, жесты и клавиши остаются родными.
 import Clutter from 'gi://Clutter';
 import Gio from 'gi://Gio';
 import GLib from 'gi://GLib';
@@ -14,22 +14,16 @@ import * as AppFavorites from 'resource:///org/gnome/shell/ui/appFavorites.js';
 import * as Main from 'resource:///org/gnome/shell/ui/main.js';
 import * as OverviewControls from 'resource:///org/gnome/shell/ui/overviewControls.js';
 import * as ParentalControlsManager from 'resource:///org/gnome/shell/misc/parentalControlsManager.js';
-import * as PopupMenu from 'resource:///org/gnome/shell/ui/popupMenu.js';
-import * as Search from 'resource:///org/gnome/shell/ui/search.js';
 import {InjectionManager} from 'resource:///org/gnome/shell/extensions/extension.js';
 
 import {Glass} from './glass.js';
-import {Springs} from './spring.js';
 import {askToRemove} from './uninstall.js';
-import {Windows, openWindows} from './windows.js';
 
 const MODE = Clutter.AnimationMode;
-const WIDTH = 1100, HEIGHT = 612;
+const WIDTH = 1100;
 const SIDE = 24, RADIUS = 30, ABOVE_DOCK = 14;
-// Когда над меню стоят окна: высота меню и отступ сверху под остров.
-const SHORT = 500, UNDER_ISLAND = 52;
-const TOP = {entry: 20, chips: 84, line: 128, pages: 136, dots: 28};
-const ENTRY = 52, CHIP = 32, MORE = 36;
+const TOP = {chips: 18, line: 62, pages: 70, dots: 28};
+const CHIP = 32;
 const CELL = {width: 104, height: 112, icon: 64};
 const TILE = {width: 96, height: 104};
 const ALL = '';
@@ -123,20 +117,21 @@ function ensureVisible(view, x, width) {
         adjustment.ease(x + width - page, {duration: 300, mode: MODE.EASE_OUT_QUAD});
 }
 
+const {WINDOW_PICKER, APP_GRID} = OverviewControls.ControlsState;
+
 export class Menu {
-    constructor(settings, openPreferences, removeSelf) {
+    constructor(settings, removeSelf) {
         this._removeSelf = removeSelf;
         this._settings = settings;
         this._idles = new Set();
-        this._openPreferences = openPreferences;
-        this._open = false;
         this._category = ALL;
         this._page = 0;
         this._dirty = true;
+        this._controls = Main.overview._overview.controls;
         this._build();
         this._catalog = new Catalog(() => {
             this._dirty = true;
-            if (this._open)
+            if (this._host.visible)
                 this._later(() => this._refresh());
         });
         this._takeOver();
@@ -144,9 +139,7 @@ export class Menu {
         // Первый показ не должен ждать загрузки значков.
         this._warm = GLib.timeout_add_seconds(GLib.PRIORITY_LOW, 3, () => {
             this._warm = 0;
-            this._short = this._settings.get_boolean('menu-windows') && openWindows().length > 0;
-            if (this._dirty)
-                this._refresh();
+            this._prepare();
             return GLib.SOURCE_REMOVE;
         });
     }
@@ -158,74 +151,75 @@ export class Menu {
         }
         this._warm = 0;
         this._idles.clear();
-        this._giveBack();
         this._injections.clear();
-        this.close(false);
         this._catalog.destroy();
         this._stopSnapping();
-        this._springs.destroy();
-        this._moreMenu.destroy();
-        this._windows.clear();
-        this._root.destroy();
-        this._root = null;
+        this._giveBack();
+        this._host.destroy();
+        this._host = null;
     }
 
-    // ---------- Super, кнопка с точками и Super+A
+    // Меню на экране или выезжает.
+    get _open() {
+        return !!this._host?.mapped;
+    }
 
+    // ---------- Место в обзоре
+
+    // Обзор сам двигает, показывает и прячет свою сетку приложений. Подставляем вместо неё панель.
     _takeOver() {
-        const {overview} = Main;
-        const controls = overview._overview.controls;
-        const proto = Object.getPrototypeOf(overview);
-        overview.toggle = () => {
-            if (this._open) {
-                this.close();
-                return;
+        const controls = this._controls;
+        this._stock = controls._appDisplay;
+        this._stock.hide();
+        controls.insert_child_above(this._host, this._stock);
+        controls._appDisplay = controls.layout_manager._appDisplay = this._host;
+        controls._updateAppDisplayVisibility();
+        controls._stateAdjustment.connectObject('notify::value', () => this._paint(), this);
+        Main.overview.connectObject('showing', () => {
+            this._prepare();
+            this._mendEscape();
+        }, 'hidden', () => this._rewind(), this);
+        Main.layoutManager.connectObject('monitors-changed', () => {
+            this._dirty = true;
+        }, this);
+        Main.wm.addKeybinding('show-windows', this._settings, Meta.KeyBindingFlags.IGNORE_AUTOREPEAT,
+            Shell.ActionMode.NORMAL | Shell.ActionMode.OVERVIEW, () => Main.overview.toggle());
+    }
+
+    // Dash to Panel после кнопки с точками подменяет обработку клавиш, а его замена не знает GNOME 51 и падает
+    // на каждом нажатии. Делаем то же, что он хотел: Esc сразу возвращает на рабочий стол.
+    _mendEscape() {
+        const search = this._controls._searchController;
+        if (!Object.hasOwn(search, '_onStageKeyPress'))
+            return;
+        search._onStageKeyPress = function () {
+            const [, symbol] = this._stageKeyController.get_key();
+            if (Main.modalCount <= 1 && symbol === Clutter.KEY_Escape && !this._searchActive) {
+                Main.overview.hide();
+                return Clutter.EVENT_STOP;
             }
-            // GNOME запоминает время нажатия Super прямо перед вызовом. Углы экрана и жесты сюда не попадают.
-            const fromSuper = GLib.get_monotonic_time() / 1000 - controls._lastOverlayKeyTime < 30;
-            if (fromSuper && !overview.visible)
-                this.open();
-            else
-                proto.toggle.call(overview);
+            return Object.getPrototypeOf(this)._onStageKeyPress.call(this);
         };
-        // Значки GNOME после запуска программы закрывают обзор, для нас это сигнал закрыть меню.
-        overview.hide = () => {
-            this.close();
-            proto.hide.call(overview);
-        };
-        overview.show = state => {
-            if (state !== OverviewControls.ControlsState.APP_GRID || overview.visible) {
-                this.close();
-                proto.show.call(overview, state);
-                return;
-            }
-            this.toggle();
-            // Кнопка с точками считает себя нажатой, пока открыт обзор, а он не открывался.
-            this._later(() => {
-                overview.dash.showAppsButton.checked = false;
-            });
-        };
-        const keys = new Gio.Settings({schema_id: 'org.gnome.shell.keybindings'});
-        const modes = Shell.ActionMode.NORMAL | Shell.ActionMode.OVERVIEW;
-        Main.wm.removeKeybinding('toggle-application-view');
-        Main.wm.addKeybinding('toggle-application-view', keys, Meta.KeyBindingFlags.IGNORE_AUTOREPEAT, modes,
-            (...args) => overview.visible ? controls._toggleAppsPage(...args) : this.toggle());
-        Main.wm.addKeybinding('show-windows', this._settings, Meta.KeyBindingFlags.IGNORE_AUTOREPEAT, modes, () => {
-            this.close();
-            proto.toggle.call(overview);
-        });
-        overview.connectObject('showing', () => this.close(), this);
-        Main.layoutManager.connectObject('monitors-changed', () => this.close(false), this);
-        global.window_manager.connectObject('switch-workspace', () => this.close(), this);
+    }
+
+    _giveBack() {
+        const controls = this._controls;
+        Main.wm.removeKeybinding('show-windows');
+        controls._stateAdjustment.disconnectObject(this);
+        Main.overview.disconnectObject(this);
+        Main.layoutManager.disconnectObject(this);
+        controls._appDisplay = controls.layout_manager._appDisplay = this._stock;
+        this._stock.opacity = 255;
+        controls._updateAppDisplayVisibility();
+        controls.queue_relayout();
     }
 
     // Пункт «Удалить приложение» у значков в нашем меню и в обзоре GNOME. На панели его нет: там легко промахнуться.
     _offerRemoval() {
         this._injections = new InjectionManager();
-        const own = actor => !!actor && [this._root, Main.layoutManager.overviewGroup].some(place => place?.contains(actor));
+        const own = actor => !!actor && Main.layoutManager.overviewGroup.contains(actor);
         const start = app => {
-            this.close();
-            Object.getPrototypeOf(Main.overview).hide.call(Main.overview);
+            Main.overview.hide();
             this._later(() => askToRemove(app, this._removeSelf).catch(logError));
         };
         this._injections.overrideMethod(AppMenu.AppMenu.prototype, 'open', original => function (...args) {
@@ -235,22 +229,6 @@ export class Menu {
             }
             original.apply(this, args);
         });
-    }
-
-    _giveBack() {
-        const {overview} = Main;
-        delete overview.toggle;
-        delete overview.show;
-        delete overview.hide;
-        const controls = overview._overview.controls;
-        Main.wm.removeKeybinding('show-windows');
-        Main.wm.removeKeybinding('toggle-application-view');
-        Main.wm.addKeybinding('toggle-application-view', new Gio.Settings({schema_id: 'org.gnome.shell.keybindings'}),
-            Meta.KeyBindingFlags.IGNORE_AUTOREPEAT, Shell.ActionMode.NORMAL | Shell.ActionMode.OVERVIEW,
-            controls._toggleAppsPage.bind(controls));
-        overview.disconnectObject(this);
-        Main.layoutManager.disconnectObject(this);
-        global.window_manager.disconnectObject(this);
     }
 
     _later(action) {
@@ -265,17 +243,14 @@ export class Menu {
     // ---------- Сборка
 
     _build() {
-        this._root = new St.Widget({name: 'glassMenu', reactive: true, visible: false, layout_manager: new Clutter.FixedLayout()});
-        Main.uiGroup.add_child(this._root);
-        this._root.connect('button-press-event', (_a, event) => {
-            const [x, y] = event.get_coords();
-            const [px, py] = this._panel.get_transformed_position();
-            if ((x >= px && y >= py && x < px + this._w && y < py + this._h) || this._windows.covers(x, y))
-                return Clutter.EVENT_PROPAGATE;
-            this.close();
-            return Clutter.EVENT_STOP;
-        });
-        this._root.connect('key-press-event', (_a, event) => this._onKey(event));
+        this._host = new St.Widget({name: 'glassMenu', layout_manager: new Clutter.FixedLayout(), visible: false, reactive: true, can_focus: true,
+            accessible_name: 'Приложения'});
+        this._host.connect('key-press-event', (_a, event) => this._onKey(event));
+        this._host.connect('scroll-event', (_a, event) => this._onScroll(event));
+        this._host.connect('notify::opacity', () => this._paint());
+        this._host.connect('notify::allocation', () => this._onAllocated());
+        // Поиск GNOME Shell по D-Bus просит обзор показать значок программы.
+        this._host.selectApp = id => this._select(id);
 
         this._glassy = !St.Settings.get().high_contrast;
         this._glass = new Glass();
@@ -283,43 +258,12 @@ export class Menu {
         this._glass.lively = true;
         this._glass.clarity = this._settings.get_int('clarity') / 100;
         this._glass.connect('failed', () => this._solid());
-        this._root.add_child(this._glass);
+        this._host.add_child(this._glass);
 
-        this._panel = new St.Widget({style_class: 'glass-menu', layout_manager: new Clutter.FixedLayout(), reactive: true,
-            accessible_name: 'Приложения', accessible_role: 'dialog'});
-        this._panel.set_pivot_point(0.5, 1);
-        this._root.add_child(this._panel);
+        this._panel = new St.Widget({style_class: 'glass-menu', layout_manager: new Clutter.FixedLayout(), reactive: true});
+        this._host.add_child(this._panel);
         if (!this._glassy)
             this._solid();
-
-        this._entry = new St.Entry({style_class: 'glass-menu-entry', hint_text: 'Приложения', can_focus: true, track_hover: true,
-            primary_icon: new St.Icon({icon_name: 'edit-find-symbolic', style_class: 'glass-menu-find'})});
-        this._entry.clutter_text.connect('text-changed', () => this._onText());
-        this._entry.clutter_text.connect('key-press-event', (_a, event) => this._onEntryKey(event));
-        // Enter приходит сигналом activate, до key-press-event он не доходит.
-        this._entry.clutter_text.connect('activate', () => {
-            if (this._searching)
-                this._results.activateDefault();
-        });
-        this._panel.add_child(this._entry);
-        this._more = new St.Button({style_class: 'glass-menu-more', can_focus: true, track_hover: true, accessible_name: 'Ещё',
-            child: new St.Icon({icon_name: 'view-more-horizontal-symbolic', icon_size: 16})});
-        springy(this._more, 0.88);
-        this._more.connect('clicked', () => this._moreMenu.toggle());
-        this._panel.add_child(this._more);
-        this._moreMenu = new PopupMenu.PopupMenu(this._more, 0.9, St.Side.TOP);
-        this._moreMenu.actor.hide();
-        Main.uiGroup.add_child(this._moreMenu.actor);
-        this._moreManager = new PopupMenu.PopupMenuManager(this._more);
-        this._moreManager.addMenu(this._moreMenu);
-        this._moreMenu.addAction('Обзор окон', () => this._later(() => {
-            this.close();
-            Object.getPrototypeOf(Main.overview).show.call(Main.overview);
-        }));
-        this._moreMenu.addAction('Настройки меню', () => this._later(() => {
-            this.close();
-            this._openPreferences();
-        }));
 
         this._chips = new St.Viewport({layout_manager: new Clutter.FixedLayout()});
         this._pill = new St.Widget({style_class: 'glass-menu-pill'});
@@ -329,26 +273,10 @@ export class Menu {
         this._line = new St.Widget({style_class: 'glass-menu-line'});
         this._panel.add_child(this._line);
 
-        this._view = new St.Widget({layout_manager: new Clutter.FixedLayout(), clip_to_allocation: true, reactive: true});
-        this._view.connect('scroll-event', (_a, event) => this._onScroll(event));
+        this._view = new St.Widget({layout_manager: new Clutter.FixedLayout(), clip_to_allocation: true});
         this._panel.add_child(this._view);
         this._dots = new St.BoxLayout({style_class: 'glass-menu-dots'});
         this._panel.add_child(this._dots);
-
-        this._results = new Search.SearchResultsView();
-        this._results.visible = false;
-        this._results._content.connect('notify::allocation', () => {
-            if (this._searching && !this._snapping)
-                this._snapSoon();
-        });
-        this._panel.add_child(this._results);
-        global.focus_manager.add_group(this._panel);
-
-        this._windows = new Windows(this._root, () => this.close());
-        global.focus_manager.add_group(this._root);
-
-        this._springs = new Springs(this._root, () => this._paint());
-        this._springs.add('p', 0, {stiffness: 360, damping: 31, epsilon: 0.002});
     }
 
     _solid() {
@@ -357,42 +285,78 @@ export class Menu {
         this._panel.add_style_class_name('solid');
     }
 
-    _place() {
-        const monitor = Main.layoutManager.primaryMonitor;
+    // Место под панель такое же, какое обзор отводит своей сетке.
+    _room() {
+        const controls = this._controls, monitor = Main.layoutManager.primaryMonitor;
         const area = Main.layoutManager.getWorkAreaForMonitor(monitor.index);
-        this._root.set_position(monitor.x, monitor.y);
-        this._root.set_size(monitor.width, monitor.height);
+        const top = area.y - monitor.y, height = monitor.height - top;
+        const gap = Math.round(height * 0.02);
+        const [search] = controls._searchEntryBin.get_preferred_height(monitor.width);
+        const y = top + search + gap + Math.round(height * OverviewControls.SMALL_WORKSPACE_RATIO) + gap;
+        const [, dash] = controls.dash.visible ? controls.dash.get_preferred_height(monitor.width) : [0, 0];
+        const bottom = Math.min(area.y - monitor.y + area.height, monitor.height - Math.min(dash, height * 0.16)) - ABOVE_DOCK;
+        return {monitor, height: bottom - y};
+    }
+
+    _place() {
+        const {monitor, height} = this._room();
         const scale = global.display.get_monitor_scale(monitor.index);
         this._scale = scale;
-        const w = this._px(Math.min(WIDTH, area.width - 2 * SIDE)), h = this._px(Math.min(this._short ? SHORT : HEIGHT, area.height - 2 * ABOVE_DOCK));
-        this._x = this._px(area.x - monitor.x + (area.width - w) / 2);
-        this._y = this._px(area.y - monitor.y + area.height - h - ABOVE_DOCK);
+        const w = this._px(Math.min(WIDTH, monitor.width - 2 * SIDE)), h = this._px(Math.max(TOP.pages + CELL.height + TOP.dots, height));
         const key = [w, h, scale, monitor.x, monitor.y, monitor.width, monitor.height].join();
         if (key === this._key)
             return;
         this._key = key;
         this._w = w;
-        this._h = h;
+        this._room_h = h;
         this._dirty = true;
+        this._x = this._px((monitor.width - w) / 2);
+        this._y = 0;
         this._glass.limit = [w + 40, h + 40];
         this._glass.setMonitor(monitor, scale);
-        this._panel.set_size(w, h);
         const px = v => this._px(v);
-        this._entry.set_position(px(SIDE), px(TOP.entry));
-        this._entry.set_size(w - 2 * px(SIDE), px(ENTRY));
-        this._more.set_position(px(w - SIDE - MORE - 8), px(TOP.entry + (ENTRY - MORE) / 2));
-        this._more.set_size(px(MORE), px(MORE));
         this._chipsView.set_position(px(SIDE), px(TOP.chips));
         this._chipsView.set_size(w - 2 * px(SIDE), px(CHIP));
         this._line.set_position(px(SIDE), px(TOP.line));
         this._line.set_size(w - 2 * px(SIDE), 1 / scale);
-        const height = h - TOP.pages - TOP.dots;
         this._view.set_position(0, px(TOP.pages));
-        this._view.set_size(w, height);
-        this._results.set_position(px(SIDE), px(TOP.line));
-        this._results.set_size(w - 2 * SIDE, h - TOP.line - 12);
         this._columns = Math.max(1, Math.floor((w - 2 * SIDE) / CELL.width));
-        this._rows = Math.max(1, Math.floor(height / CELL.height));
+        this._most = Math.max(1, Math.floor((h - TOP.pages - TOP.dots) / CELL.height));
+    }
+
+    // Высота по самой большой вкладке, чтобы под значками не было пустоты и панель не прыгала между вкладками.
+    _fit() {
+        const longest = Math.max(this._data.items.length, ...this._data.folders.map(folder => folder.apps.length));
+        this._rows = Math.max(2, Math.min(this._most, Math.ceil(longest / this._columns)));
+        this._h = Math.min(this._room_h, this._px(TOP.pages + this._rows * CELL.height + TOP.dots));
+        this._view.set_size(this._w, this._h - TOP.pages - TOP.dots);
+        this._settle();
+    }
+
+    _settle() {
+        this._panel.set_position(this._x, this._y);
+        this._panel.set_size(this._w, this._h);
+        this._glass.setShape({x: this._x, y: this._y, width: this._w, height: this._h}, RADIUS, null);
+    }
+
+    // Обзор ставит панель на целую координату, а при 125 % она попадает между точками экрана.
+    _align() {
+        const {y1} = this._host.allocation, y = this._px(y1) - y1;
+        if (this._controls._stateAdjustment.value !== APP_GRID || Math.abs(y - this._y) < 0.01)
+            return;
+        this._y = y;
+        this._settle();
+    }
+
+    _prepare() {
+        this._place();
+        if (this._dirty)
+            this._refresh();
+    }
+
+    _onAllocated() {
+        if (this._open && !this._arrived)
+            this._paint();
     }
 
     // Ровно на точку экрана. При масштабе 125 % целые координаты попадают между точками,
@@ -428,7 +392,8 @@ export class Menu {
                 return;
             }
             this._stopSnapping();
-            for (const actor of [this._entry, this._more, this._chips, this._strip, this._results])
+            this._align();
+            for (const actor of [this._chips, this._strip])
                 this._snap(actor);
         });
         this._panel.queue_redraw();
@@ -446,6 +411,7 @@ export class Menu {
         this._place();
         this._dirty = false;
         this._data = this._catalog.load();
+        this._fit();
         if (!this._data.folders.some(folder => folder.id === this._category))
             this._category = ALL;
         for (const chip of this._chipList ?? [])
@@ -490,6 +456,10 @@ export class Menu {
     _fill(side) {
         const animate = side !== 0 && this._open && St.Settings.get().enable_animations;
         const old = this._strip;
+        // Старые значки сейчас исчезнут, а клавиатура должна остаться в меню.
+        const focus = global.stage.get_key_focus();
+        if (old && focus && old.contains(focus))
+            this._host.grab_key_focus();
         const items = this._category === ALL ? this._data.items
             : this._data.folders.find(folder => folder.id === this._category).apps.map(app => ({id: app.get_id(), app}));
         this._strip = new St.Widget({layout_manager: new Clutter.FixedLayout()});
@@ -540,18 +510,6 @@ export class Menu {
     _appTile(app) {
         const tile = new AppDisplay.AppIcon(app, {isDraggable: false, expandTitleOnHover: false});
         tile.icon.setIconSize(CELL.icon);
-        tile.connect('clicked', () => this.close());
-        tile.connect('menu-state-changed', (_a, shown) => {
-            if (shown && !tile.watched) {
-                tile.watched = true;
-                tile._menu.connect('activate', () => {
-                    this._closeAfterMenu = true;
-                });
-            } else if (!shown && this._closeAfterMenu) {
-                this._closeAfterMenu = false;
-                this._later(() => this.close());
-            }
-        });
         return tile;
     }
 
@@ -626,64 +584,48 @@ export class Menu {
         return Clutter.EVENT_STOP;
     }
 
-    _onText() {
-        const terms = this._entry.text.trim().split(/\s+/).filter(Boolean);
-        const searching = terms.length > 0;
-        this._results.setTerms(terms);
-        this._results.highlightDefault(searching);
-        if (searching === this._searching)
-            return;
-        this._searching = searching;
-        for (const actor of [this._chipsView, this._line, this._view])
-            actor.visible = !searching;
-        this._dots.visible = !searching && this._pages > 1;
-        this._results.visible = searching;
-        this._snapSoon();
-    }
-
-    _onEntryKey(event) {
-        const key = event.get_key_symbol();
-        if (key === Clutter.KEY_Up && !this._searching && this._windows.count) {
-            this._windows.buttons[0].grab_key_focus();
-            return Clutter.EVENT_STOP;
-        }
-        if (key === Clutter.KEY_Down || key === Clutter.KEY_Tab) {
-            if (this._searching)
-                this._results.navigateFocus(key === Clutter.KEY_Tab ? St.DirectionType.TAB_FORWARD : St.DirectionType.DOWN);
-            else
-                this._cells.find(cell => cell.page === this._page)?.grab_key_focus();
-            return Clutter.EVENT_STOP;
-        }
-        return Clutter.EVENT_PROPAGATE;
-    }
-
+    // Стрелки ходят по значкам и вкладкам, Esc сначала возвращает ко всем приложениям.
     _onKey(event) {
         const key = event.get_key_symbol();
-        if (key === Clutter.KEY_Escape) {
-            if (this._entry.text)
-                this._entry.text = '';
-            else if (this._category !== ALL)
-                this._choose(ALL);
-            else
-                this.close();
-            this._entry.grab_key_focus();
+        const focus = global.stage.get_key_focus();
+        const at = this._cells?.indexOf(focus) ?? -1, chip = this._chipList?.indexOf(focus) ?? -1;
+        const first = () => this._cells.find(cell => cell.page === this._page)?.grab_key_focus();
+        switch (key) {
+        case Clutter.KEY_Escape:
+            if (this._category === ALL)
+                return Clutter.EVENT_PROPAGATE;
+            this._choose(ALL);
+            this._host.grab_key_focus();
             return Clutter.EVENT_STOP;
-        }
-        if (key === Clutter.KEY_Down && this._windows.buttons.includes(global.stage.get_key_focus())) {
-            this._entry.grab_key_focus();
-            return Clutter.EVENT_STOP;
-        }
-        if (key === Clutter.KEY_Page_Down || key === Clutter.KEY_Page_Up) {
+        case Clutter.KEY_Page_Down:
+        case Clutter.KEY_Page_Up:
             this._goTo(this._page + (key === Clutter.KEY_Page_Down ? 1 : -1));
+            this._host.grab_key_focus();
+            return Clutter.EVENT_STOP;
+        case Clutter.KEY_Left:
+        case Clutter.KEY_Right: {
+            const step = key === Clutter.KEY_Right ? 1 : -1;
+            if (chip >= 0)
+                this._chipList[chip + step]?.grab_key_focus();
+            else if (at >= 0)
+                this._cells[at + step]?.grab_key_focus();
+            else
+                first();
             return Clutter.EVENT_STOP;
         }
-        // Начал печатать на значках — это поиск.
-        const letter = event.get_key_unicode();
-        const held = event.get_state() & (Clutter.ModifierType.CONTROL_MASK | Clutter.ModifierType.MOD1_MASK | Clutter.ModifierType.SUPER_MASK);
-        const {clutter_text: text} = this._entry;
-        if (!held && letter && letter.trim() && letter >= ' ' && global.stage.get_key_focus() !== text) {
-            this._entry.grab_key_focus();
-            text.insert_text(letter, -1);
+        case Clutter.KEY_Down:
+            if (at >= 0)
+                (this._cells[at + this._columns] ?? this._cells.at(-1)).grab_key_focus();
+            else
+                first();
+            return Clutter.EVENT_STOP;
+        case Clutter.KEY_Up:
+            if (at >= 0 && at % (this._columns * this._rows) >= this._columns)
+                this._cells[at - this._columns].grab_key_focus();
+            else if (at >= 0)
+                this._chipList.find(item => item.category === this._category)?.grab_key_focus();
+            else
+                return Clutter.EVENT_PROPAGATE;
             return Clutter.EVENT_STOP;
         }
         return Clutter.EVENT_PROPAGATE;
@@ -691,85 +633,55 @@ export class Menu {
 
     // ---------- Показ
 
-    toggle() {
-        if (this._open)
-            this.close();
-        else
-            this.open();
+    _select(id) {
+        this._prepare();
+        const folder = this._data.folders.find(item => item.apps.some(app => app.get_id() === id));
+        this._choose(folder?.id ?? ALL);
+        this._wanted = id;
+        if (this._arrived)
+            this._focusWanted();
     }
 
-    open() {
-        if (this._open || Main.sessionMode.isLocked)
+    // Пока панель едет, обзор забирает фокус себе, поэтому значок выделяем уже на месте.
+    _focusWanted() {
+        const id = this._wanted;
+        this._wanted = null;
+        if (id)
+            this._later(() => this._cells.find(cell => cell.app?.get_id() === id)?.grab_key_focus());
+    }
+
+    // Следующий раз меню открывается с начала.
+    _rewind() {
+        if (this._dirty || !this._data)
             return;
-        this._windows.clear();
-        this._short = this._settings.get_boolean('menu-windows') && openWindows().length > 0;
-        this._place();
-        if (this._dirty)
-            this._refresh();
-        this._root.show();
-        this._grab = Main.pushModal(this._root, {actionMode: Shell.ActionMode.OVERVIEW});
-        if (this._grab.is_revoked()) {
-            Main.popModal(this._grab);
-            this._grab = null;
-            this._root.hide();
-            return;
+        if (this._category !== ALL) {
+            this._category = ALL;
+            this._fill(0);
+        } else {
+            this._goTo(0, false);
         }
-        this._open = true;
-        if (this._short)
-            this._showWindows();
-        // Без этого первый кадр застал бы меню на старом месте.
-        this._paint();
-        this._root.reactive = true;
-        this._glass.visible = this._glassy;
-        this._entry.grab_key_focus();
-        this._snapSoon();
-        this._springs.to({p: 1}, St.Settings.get().enable_animations, {p: {stiffness: 360, damping: 31}});
     }
 
-    // Полоса между островом и меню.
-    _showWindows() {
-        const monitor = Main.layoutManager.primaryMonitor;
-        const area = Main.layoutManager.getWorkAreaForMonitor(monitor.index);
-        const x = area.x - monitor.x + SIDE, y = Math.max(area.y - monitor.y, UNDER_ISLAND);
-        this._windows.show(monitor, {x, y, width: area.width - 2 * SIDE, height: this._y - y - 10}, value => this._px(value));
-        this._windows.paint(this._springs.get('p'));
-    }
-
-    close(animate = true) {
-        if (!this._open)
-            return;
-        this._open = false;
-        this._root.reactive = false;
-        this._stopSnapping();
-        this._moreMenu.close(false);
-        Main.popModal(this._grab);
-        this._grab = null;
-        this._springs.to({p: 0}, animate && St.Settings.get().enable_animations, {p: {stiffness: 620, damping: 50}});
-    }
-
+    // Обзор везёт панель снизу, она по дороге проявляется.
     _paint() {
-        const p = this._springs.get('p');
-        if (!this._open && p < 0.01) {
-            this._root.hide();
-            this._windows.clear();
-            // Следующий раз меню открывается с начала.
-            this._entry.text = '';
-            if (this._category !== ALL) {
-                this._category = ALL;
-                this._fill(0);
-            } else if (this._data) {
-                this._goTo(0, false);
-            }
-            return;
-        }
-        this._windows.paint(p);
-        const scale = 0.9 + 0.1 * p, alpha = Math.max(0, Math.min(1, p * 1.5));
-        const y = p === 1 ? this._y : this._y + (1 - p) * 26;
-        this._panel.set_position(this._x, y);
-        this._panel.set_scale(scale, scale);
+        const {value} = this._controls._stateAdjustment;
+        const shown = Math.max(0, Math.min(1, (value - WINDOW_PICKER) / (APP_GRID - WINDOW_PICKER)));
+        const alpha = Math.min(1, shown * 1.6);
         this._panel.opacity = Math.round(alpha * 255);
-        this._glass.fade = alpha;
-        this._glass.setShape({x: this._x + this._w * (1 - scale) / 2, y: y + this._h * (1 - scale), width: this._w * scale, height: this._h * scale},
-            RADIUS * scale, null);
+        // Стекло рисует себя мимо обычной прозрачности, поэтому учитываем и ту, что задаёт обзор при поиске.
+        this._glass.fade = alpha * this._host.opacity / 255;
+        this._glass.visible = this._glassy && this._glass._fade > 0;
+        if (value === APP_GRID && this._open) {
+            const focus = global.stage.get_key_focus();
+            if (!focus || focus === this._controls)
+                this._host.grab_key_focus();
+            if (this._arrived)
+                return;
+            this._arrived = true;
+            this._snapSoon();
+            this._focusWanted();
+        } else if (value !== APP_GRID) {
+            this._arrived = false;
+        }
     }
 }
