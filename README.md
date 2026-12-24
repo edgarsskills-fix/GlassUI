@@ -42,7 +42,14 @@
 
 ## Установка
 
-Для волны по звуку нужны `rust` и `libpulse`. Без них волна рисуется по формуле.
+Готовая сборка для x86-64, без компиляции:
+
+```sh
+d=~/.local/share/gnome-shell/extensions/dynamic-island@edgarsskills
+mkdir -p "$d" && curl -fL https://github.com/edgarsskills-fix/dynamic-island/releases/latest/download/dynamic-island.tar.gz | tar -xz -C "$d"
+```
+
+Или из исходников. Для волны по звуку нужны `rust` и `libpulse`. Без них волна рисуется по формуле.
 
 ```sh
 ./install.sh
