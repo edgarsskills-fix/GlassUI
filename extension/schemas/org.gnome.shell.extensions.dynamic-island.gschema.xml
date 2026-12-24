@@ -1,0 +1,40 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<schemalist>
+  <enum id="org.gnome.shell.extensions.dynamic-island.shape">
+    <value nick="pill" value="0"/>
+    <value nick="notch" value="1"/>
+  </enum>
+  <schema id="org.gnome.shell.extensions.dynamic-island" path="/org/gnome/shell/extensions/dynamic-island/">
+    <key name="shape" enum="org.gnome.shell.extensions.dynamic-island.shape">
+      <default>'pill'</default>
+      <summary>Форма: капля под краем экрана или литой остров из самого края</summary>
+    </key>
+    <key name="hide-under-windows" type="b">
+      <default>true</default>
+      <summary>Прятаться, когда под островом окно, и выезжать от толчка мышью в верхний край</summary>
+    </key>
+    <key name="track-peek" type="b">
+      <default>true</default>
+      <summary>Показывать название при смене трека</summary>
+    </key>
+    <key name="system-popups" type="b">
+      <default>true</default>
+      <summary>Показывать громкость и яркость в острове вместо окошка GNOME</summary>
+    </key>
+    <key name="notifications" type="b">
+      <default>true</default>
+      <summary>Показывать уведомления в острове</summary>
+    </key>
+    <key name="toggle-island" type="as">
+      <default>['&lt;Super&gt;i']</default>
+      <summary>Клавиши, которые раскрывают и закрывают остров</summary>
+    </key>
+    <key name="buttons" type="as">
+      <default>['dnd', 'mic', 'dark', 'night', 'screenshot', 'record']</default>
+      <summary>Кнопки панели по порядку: готовая, app:приложение или JSON со своей командой</summary>
+    </key>
+    <key name="timer-end" type="x"><default>0</default><summary>Когда закончится таймер, секунды Unix</summary></key>
+    <key name="timer-total" type="i"><default>0</default><summary>Длина таймера, 0 означает выключен</summary></key>
+    <key name="timer-left" type="i"><default>0</default><summary>Остаток таймера на паузе</summary></key>
+  </schema>
+</schemalist>

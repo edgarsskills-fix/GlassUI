@@ -1,0 +1,10 @@
+{
+  "uuid": "dynamic-island@edgarsskills",
+  "name": "Dynamic Island",
+  "description": "Живой остров у верхнего края экрана: музыка с волной по звуку, громкость, уведомления, таймер, заряд устройств и свои кнопки.",
+  "shell-version": [
+    "51"
+  ],
+  "settings-schema": "org.gnome.shell.extensions.dynamic-island",
+  "version-name": "0.3.1"
+}
