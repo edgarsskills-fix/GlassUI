@@ -16,6 +16,7 @@ import * as OverviewControls from 'resource:///org/gnome/shell/ui/overviewContro
 import * as ParentalControlsManager from 'resource:///org/gnome/shell/misc/parentalControlsManager.js';
 import {InjectionManager} from 'resource:///org/gnome/shell/extensions/extension.js';
 
+import {Backdrop} from './backdrop.js';
 import {Glass} from './glass.js';
 import {askToRemove} from './uninstall.js';
 
@@ -135,6 +136,11 @@ export class Menu {
                 this._later(() => this._refresh());
         });
         this._takeOver();
+        if (this._glassy)
+            this._backdrop = new Backdrop();
+        // Расширение могли включить прямо в открытом обзоре.
+        if (Main.overview.visible)
+            this._prepare();
         this._offerRemoval();
         // Первый показ не должен ждать загрузки значков.
         this._warm = GLib.timeout_add_seconds(GLib.PRIORITY_LOW, 3, () => {
@@ -154,6 +160,8 @@ export class Menu {
         this._injections.clear();
         this._catalog.destroy();
         this._stopSnapping();
+        this._backdrop?.destroy();
+        this._backdrop = null;
         this._giveBack();
         this._host.destroy();
         this._host = null;
@@ -393,7 +401,7 @@ export class Menu {
             }
             this._stopSnapping();
             this._align();
-            for (const actor of [this._chips, this._strip])
+            for (const actor of [this._chips, this._strip].filter(Boolean))
                 this._snap(actor);
         });
         this._panel.queue_redraw();

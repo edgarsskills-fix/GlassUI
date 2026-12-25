@@ -114,3 +114,9 @@
 .glassui-lock .login-dialog-button.next-button { box-shadow: none; }
 .glassui-lock .unlock-dialog-notifications-container .message, .glassui-lock .unlock-dialog-notifications-container .unlock-dialog-notification-source {
   background-color: rgba(30,30,36,0.5); border-radius: 20px; box-shadow: inset 0 0 0 1px rgba(255,255,255,0.14); }
+.glassui-overview .search-entry { background-color: rgba(255,255,255,0.13); color: rgba(255,255,255,0.75); box-shadow: inset 0 0 0 1px rgba(255,255,255,0.07); }
+.glassui-overview .search-entry:hover { background-color: rgba(255,255,255,0.17); }
+.glassui-overview .search-entry:focus { background-color: rgba(255,255,255,0.17); color: #fff; }
+/* Лёгкий светлый слой отделяет панель от тёмных обоев. */
+.glassui-overview .glass-menu { background-color: rgba(255,255,255,0.06); }
+.glassui-overview .glass-menu.solid { background-color: rgb(28,28,32); }
